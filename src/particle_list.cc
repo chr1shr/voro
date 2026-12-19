@@ -15,14 +15,8 @@
 
 namespace voro {
 
-/** The class constructor sets up the geometry of container, initializing the
- * minimum and maximum coordinates in each direction. It allocates an initial
- * chunk into which to store particle information.
- * \param[in] (ax_,bx_) the minimum and maximum x coordinates.
- * \param[in] (ay_,by_) the minimum and maximum y coordinates.
- * \param[in] (az_,bz_) the minimum and maximum z coordinates.
- * \param[in] (x_prd_,y_prd_,z_prd_) flags setting whether the container is
- *                                   periodic in each coordinate direction.
+/** The class constructor allocates an initial chunk into which to store
+ * particle information.
  * \param[in] ps_ the number of floating point entries to store for each
  *                particle. */
 particle_list_base::particle_list_base(int ps_) : ps(ps_),
@@ -54,8 +48,8 @@ particle_list_base::~particle_list_base() {
  * \param[out] (nx,ny) the number of blocks to use. */
 void particle_list_base::guess_optimal(double lx,double ly,int &nx,int &ny) {
     double ilscale=sqrt(total_particles()/(optimal_particles_2d*lx*ly));
-    nx=int(lx*ilscale+1);
-    ny=int(ly*ilscale+1);
+    nx=guess_blocks(lx*ilscale+1);
+    ny=guess_blocks(ly*ilscale+1);
 }
 
 /** Guesses the optimal grid of blocks to use for a three-dimensional
@@ -65,9 +59,21 @@ void particle_list_base::guess_optimal(double lx,double ly,int &nx,int &ny) {
  * \param[out] (nx,ny,nz) the number of blocks to use. */
 void particle_list_base::guess_optimal(double lx,double ly,double lz,int &nx,int &ny,int &nz) {
     double ilscale=pow(total_particles()/(optimal_particles_3d*lx*ly*lz),1/3.0);
-    nx=int(lx*ilscale+1);
-    ny=int(ly*ilscale+1);
-    nz=int(lz*ilscale+1);
+    nx=guess_blocks(lx*ilscale+1);
+    ny=guess_blocks(ly*ilscale+1);
+    nz=guess_blocks(lz*ilscale+1);
+}
+
+/** Converts a guessed number of blocks to an integer. The result is at least
+ * one, and at most 2^24, so that a degenerate container (for example with a
+ * zero or extremely small side length) cannot cause an integer overflow. The
+ * caller should still check that the total number of blocks is reasonable.
+ * \param[in] f the guessed number of blocks.
+ * \return The number of blocks to use. */
+int particle_list_base::guess_blocks(double f) {
+    const double max_blocks=16777216.;
+    if(!(f>=1)) return 1;
+    return f<max_blocks?int(f):int(max_blocks);
 }
 
 /** Stores a particle ID and position, allocating a new memory chunk if
@@ -102,7 +108,52 @@ void particle_list4::put(int n,double x,double y,double z,double r) {
 }
 
 /** Transfers the stored particles to a container class.
+ * \param[in] con the container class to transfer to. */
+template<class con_class>
+void particle_list2::setup(con_class &con) {
+    int **c_id=pre_id,*idp,*ide,n;
+    double **c_p=pre_p,*pp,x,y;
+    while(c_id<end_id) {
+        idp=*(c_id++);ide=idp+particle_list_chunk_size;
+        pp=*(c_p++);
+        while(idp<ide) {
+            n=*(idp++);x=*(pp++);y=*(pp++);
+            con.put(n,x,y);
+        }
+    }
+    idp=*c_id;
+    pp=*c_p;
+    while(idp<ch_id) {
+        n=*(idp++);x=*(pp++);y=*(pp++);
+        con.put(n,x,y);
+    }
+}
+
+/** Transfers the stored particles to a container class, also recording the
+ * order in which particles were stored.
  * \param[in] vo the ordering class to use.
+ * \param[in] con the container class to transfer to. */
+template<class con_class>
+void particle_list2::setup(particle_order &vo,con_class &con) {
+    int **c_id=pre_id,*idp,*ide,n;
+    double **c_p=pre_p,*pp,x,y;
+    while(c_id<end_id) {
+        idp=*(c_id++);ide=idp+particle_list_chunk_size;
+        pp=*(c_p++);
+        while(idp<ide) {
+            n=*(idp++);x=*(pp++);y=*(pp++);
+            con.put(vo,n,x,y);
+        }
+    }
+    idp=*c_id;
+    pp=*c_p;
+    while(idp<ch_id) {
+        n=*(idp++);x=*(pp++);y=*(pp++);
+        con.put(vo,n,x,y);
+    }
+}
+
+/** Transfers the stored particles to a container class.
  * \param[in] con the container class to transfer to. */
 template<class con_class>
 void particle_list3::setup(con_class &con) {
@@ -149,7 +200,6 @@ void particle_list3::setup(particle_order &vo,con_class &con) {
 }
 
 /** Transfers the stored particles to a container class.
- * \param[in] vo the ordering class to use.
  * \param[in] con the container class to transfer to. */
 template<class con_class>
 void particle_list4::setup(con_class &con) {
@@ -259,6 +309,8 @@ void particle_list_base::extend_chunk_index() {
 }
 
 // Explicit instantiation
+template void particle_list2::setup(container_2d&);
+template void particle_list2::setup(particle_order&,container_2d&);
 template void particle_list3::setup(container_poly_2d&);
 template void particle_list3::setup(particle_order&,container_poly_2d&);
 template void particle_list3::setup(container_3d&);

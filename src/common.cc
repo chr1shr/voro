@@ -4,18 +4,26 @@
 /** \file common.cc
  * \brief Implementations of the small helper functions. */
 
+#include <string>
+
 #include "common.hh"
 
 namespace voro {
 
 /** \brief Function for printing fatal error messages and exiting.
  *
- * Function for printing fatal error messages and exiting.
+ * Function for printing fatal error messages and exiting. If the library is
+ * compiled with VOROPP_EXCEPTIONS defined, a voro_error exception is thrown
+ * instead.
  * \param[in] p a pointer to the message to print.
  * \param[in] status the status code to return with. */
 void voro_fatal_error(const char *p,int status) {
+#ifdef VOROPP_EXCEPTIONS
+    throw voro_error(p,status);
+#else
     fprintf(stderr,"voro++: %s\n",p);
     exit(status);
+#endif
 }
 
 /** \brief Prints a vector of positions.
@@ -82,8 +90,9 @@ void voro_print_positions_3d(int pr,std::vector<double> &v,FILE *fp) {
 FILE* safe_fopen(const char *filename,const char *mode) {
     FILE *fp=fopen(filename,mode);
     if(fp==NULL) {
-        fprintf(stderr,"voro++: Unable to open file '%s'\n",filename);
-        exit(VOROPP_FILE_ERROR);
+        std::string msg("Unable to open file '");
+        msg+=filename;msg+="'";
+        voro_fatal_error(msg.c_str(),VOROPP_FILE_ERROR);
     }
     return fp;
 }
@@ -95,6 +104,7 @@ FILE* safe_fopen(const char *filename,const char *mode) {
  * \param[in] fp the file stream to print to. */
 void voro_print_vector(std::vector<int> &v,FILE *fp) {
     int k=0,s=v.size();
+    if(s==0) return;
     while(k+4<s) {
         fprintf(fp,"%d %d %d %d ",v[k],v[k+1],v[k+2],v[k+3]);
         k+=4;
@@ -115,6 +125,7 @@ void voro_print_vector(std::vector<int> &v,FILE *fp) {
  * \param[in] fp the file stream to print to. */
 void voro_print_vector(std::vector<double> &v,FILE *fp) {
     int k=0,s=v.size();
+    if(s==0) return;
     while(k+4<s) {
         fprintf(fp,"%g %g %g %g ",v[k],v[k+1],v[k+2],v[k+3]);
         k+=4;
@@ -136,6 +147,7 @@ void voro_print_vector(std::vector<double> &v,FILE *fp) {
  * \param[in] fp the file stream to print to. */
 void voro_print_vector(int pr,std::vector<double> &v,FILE *fp) {
     int k=0,s=v.size();
+    if(s==0) return;
     while(k+4<s) {
         fprintf(fp,"%.*g %.*g %.*g %.*g ",pr,v[k],pr,v[k+1],pr,v[k+2],pr,v[k+3]);
         k+=4;
@@ -198,6 +210,12 @@ bool voro_contains_neighbor(const char *format) {
     while(*fmp!=0) {
         if(*fmp=='%') {
             fmp++;
+
+            // Skip a precision specification, such as the ".8" in "%.8n"
+            if(*fmp=='.') {
+                fmp++;
+                while(*fmp>='0'&&*fmp<='9') fmp++;
+            }
             if(*fmp=='n') return true;
             else if(*fmp==0) return false;
         }
@@ -229,8 +247,11 @@ bool voro_read_precision(FILE *fp,char *&fmp,int &pr) {
 
     // Check for subsequent digits of the precision string
     fmp++;
+    // Check for subsequent digits of the precision string. The precision is
+    // capped, so that a very long string of digits cannot overflow the
+    // integer.
     while(*fmp>='0'&&*fmp<='9') {
-        pr=10*pr+static_cast<int>(*fmp-'0');
+        if(pr<1000) pr=10*pr+static_cast<int>(*fmp-'0');
         fmp++;
     }
     return true;

@@ -39,6 +39,12 @@ container_base_3d::container_base_3d(double ax_,double bx_,double ay_,double by_
     nt(nt_), oflow_co(0), oflow_mem(init_overflow_size),
     ijk_m_id_oflow(new int[3*oflow_mem]), p_oflow(new double[ps*oflow_mem]) {
     int l;
+
+    // Check the memory and thread parameters, since invalid values would cause
+    // an infinite loop or an integer overflow in the memory allocation
+    if(init_mem<1||init_mem>max_particle_memory)
+        voro_fatal_error("The initial memory per block must be between 1 and max_particle_memory",VOROPP_MEMORY_ERROR);
+    if(nt<1) voro_fatal_error("The number of threads must be at least one",VOROPP_INTERNAL_ERROR);
     for(l=0;l<nxyz;l++) co[l]=0;
     for(l=0;l<nxyz;l++) mem[l]=init_mem;
     for(l=0;l<nxyz;l++) id[l]=new int[init_mem];
@@ -80,11 +86,12 @@ container_3d::container_3d(double ax_,double bx_,double ay_,double by_,double az
     : container_base_3d(ax_,bx_,ay_,by_,az_,bz_,nx_,ny_,nz_,x_prd_,y_prd_,z_prd_,init_mem,3,nt_),
     vc(new voro_compute_3d<container_3d>*[nt]) {
 
-    // Allocate as many Voronoi computation objects as there are threads
-#pragma omp parallel num_threads(nt)
-    {
-        vc[t_num()]=new voro_compute_3d<container_3d>(*this,x_prd_?2*nx_+1:nx_,y_prd_?2*ny_+1:ny_,z_prd_?2*nz_+1:nz_);
-    }
+    // Allocate one Voronoi computation object per thread. The loop runs in
+    // parallel, so that each thread allocates its own object in nearby
+    // memory, but every object is allocated even if fewer threads are
+    // available or OpenMP is disabled.
+#pragma omp parallel for num_threads(nt) schedule(static,1)
+    for(int l=0;l<nt;l++) vc[l]=new voro_compute_3d<container_3d>(*this,x_prd_?2*nx_+1:nx_,y_prd_?2*ny_+1:ny_,z_prd_?2*nz_+1:nz_);
 }
 
 /** The class destructor frees the dynamically allocated memory. */
@@ -97,6 +104,7 @@ container_3d::~container_3d() {
  * computations.
  * \param[in] nt_ the new maximum number of threads. */
 void container_3d::change_number_thread(int nt_){
+    if(nt_<1) voro_fatal_error("The number of threads must be at least one",VOROPP_INTERNAL_ERROR);
 
     // Delete the previous Voronoi computation objects
     for(int l=0;l<nt;l++) delete vc[l];
@@ -105,10 +113,12 @@ void container_3d::change_number_thread(int nt_){
     // Allocate the new Voronoi computation objects
     nt=nt_;
     vc=new voro_compute_3d<container_3d>*[nt];
-#pragma omp parallel num_threads(nt)
-    {
-        vc[t_num()]=new voro_compute_3d<container_3d>(*this,x_prd?2*nx+1:nx,y_prd?2*ny+1:ny,z_prd?2*nz+1:nz);
-    }
+    // Allocate one Voronoi computation object per thread. The loop runs in
+    // parallel, so that each thread allocates its own object in nearby
+    // memory, but every object is allocated even if fewer threads are
+    // available or OpenMP is disabled.
+#pragma omp parallel for num_threads(nt) schedule(static,1)
+    for(int l=0;l<nt;l++) vc[l]=new voro_compute_3d<container_3d>(*this,x_prd?2*nx+1:nx,y_prd?2*ny+1:ny,z_prd?2*nz+1:nz);
 }
 
 /** The class constructor sets up the geometry of container.
@@ -127,10 +137,12 @@ container_poly_3d::container_poly_3d(double ax_,double bx_,double ay_,double by_
     : container_base_3d(ax_,bx_,ay_,by_,az_,bz_,nx_,ny_,nz_,x_prd_,y_prd_,z_prd_,init_mem,4,nt_),
     vc(new voro_compute_3d<container_poly_3d>*[nt]), max_r(new double[nt]) {
     for(int j=0;j<nt;j++) max_r[j]=0.;
-#pragma omp parallel num_threads(nt)
-    {
-        vc[t_num()]=new voro_compute_3d<container_poly_3d>(*this,x_prd_?2*nx_+1:nx_,y_prd_?2*ny_+1:ny_,z_prd_?2*nz_+1:nz_);
-    }
+    // Allocate one Voronoi computation object per thread. The loop runs in
+    // parallel, so that each thread allocates its own object in nearby
+    // memory, but every object is allocated even if fewer threads are
+    // available or OpenMP is disabled.
+#pragma omp parallel for num_threads(nt) schedule(static,1)
+    for(int l=0;l<nt;l++) vc[l]=new voro_compute_3d<container_poly_3d>(*this,x_prd_?2*nx_+1:nx_,y_prd_?2*ny_+1:ny_,z_prd_?2*nz_+1:nz_);
     ppr=p;
 }
 
@@ -145,8 +157,12 @@ container_poly_3d::~container_poly_3d(){
  * computations.
  * \param[in] nt_ the new maximum number of threads. */
 void container_poly_3d::change_number_thread(int nt_) {
+    if(nt_<1) voro_fatal_error("The number of threads must be at least one",VOROPP_INTERNAL_ERROR);
 
-    // Delete the previous Voronoi computation objects and maximum radius array
+    // Fold the per-thread maximum radii into the global value, so that no
+    // information from put_parallel calls is lost. Then delete the previous
+    // Voronoi computation objects and maximum radius array.
+    for(int l=0;l<nt;l++) if(max_radius<max_r[l]) max_radius=max_r[l];
     for(int l=0;l<nt;l++) delete vc[l];
     delete [] vc;
     delete [] max_r;
@@ -156,10 +172,12 @@ void container_poly_3d::change_number_thread(int nt_) {
     max_r=new double[nt];
     for(int j=0;j<nt;j++) max_r[j]=0.;
     vc=new voro_compute_3d<container_poly_3d>*[nt];
-#pragma omp parallel num_threads(nt)
-    {
-        vc[t_num()]= new voro_compute_3d<container_poly_3d>(*this,x_prd?2*nx+1:nx,y_prd?2*ny+1:ny,z_prd?2*nz+1:nz);
-    }
+    // Allocate one Voronoi computation object per thread. The loop runs in
+    // parallel, so that each thread allocates its own object in nearby
+    // memory, but every object is allocated even if fewer threads are
+    // available or OpenMP is disabled.
+#pragma omp parallel for num_threads(nt) schedule(static,1)
+    for(int l=0;l<nt;l++) vc[l]=new voro_compute_3d<container_poly_3d>(*this,x_prd?2*nx+1:nx,y_prd?2*ny+1:ny,z_prd?2*nz+1:nz);
 }
 
 /** Put a particle into the correct region of the container.
@@ -176,7 +194,10 @@ void container_3d::put(int n,double x,double y,double z) {
 
 /** Put a particle into the correct region of the container, using a
  * thread-safe routine that sorts particles into an overflow buffer if there is
- * no space available for immediate storage.
+ * no space available for immediate storage. This can be called from several
+ * OpenMP threads at once. After all particles have been added,
+ * put_reconcile_overflow() must be called before any Voronoi cells are
+ * computed, and before put() is used.
  * \param[in] i the numerical ID of the inserted particle.
  * \param[in] (x,y,z) the position vector of the inserted particle. */
 void container_3d::put_parallel(int i,double x,double y,double z) {
@@ -202,7 +223,7 @@ void container_3d::put_parallel(int i,double x,double y,double z) {
             // Otherwise, store it into the overflow array to reconcile later.
             // This routine can only be accessed by one thread at a time, in
             // case the overflow buffer needs to be extended.
-#pragma omp critical
+#pragma omp critical(voro_overflow)
             {
                 if(oflow_co>=oflow_mem) add_overflow_memory();
                 int *idp=ijk_m_id_oflow+3*oflow_co;
@@ -241,17 +262,21 @@ void container_base_3d::add_overflow_memory() {
 }
 
 /** Adds an array of particle positions to the container using multithreaded
- * insertion.
+ * insertion. The particles are given IDs from 0 to num-1, and the overflow
+ * buffer is reconciled at the end, so that the container is ready for use.
  * \param[in] pt_list a pointer to the array of positions, stored as (x,y,z)
  *                    triplets.
  * \param[in] num the number of particles.
- * \param[in] nt_ the number of threads to use. */
+ * \param[in] nt_ the number of threads to use, which is limited to the number
+ *                given when the container was created. */
 void container_3d::add_parallel(double *pt_list,int num,int nt_) {
+    if(nt_>nt) nt_=nt;
 #pragma omp parallel for num_threads(nt_)
     for(int i=0;i<num;i++){
         double *pp=pt_list+3*i;
         put_parallel(i,*pp,pp[1],pp[2]);
     }
+    put_reconcile_overflow();
 }
 
 /** Adds the particles stored in the overflow buffer to the container. */
@@ -290,7 +315,14 @@ void container_poly_3d::put(int n,double x,double y,double z,double r) {
     }
 }
 
-/** Put a particle into the correct region of the container.
+/** Put a particle into the correct region of the container, using a
+ * thread-safe routine that sorts particles into an overflow buffer if there is
+ * no space available for immediate storage. This can be called from up to nt
+ * OpenMP threads at once, where nt is the number of threads given when the
+ * container was created. After all particles have been added,
+ * put_reconcile_overflow() must be called before any Voronoi cells are
+ * computed, and before put() is used. That routine also updates the maximum
+ * radius, which the radical tessellation needs.
  * \param[in] i the numerical ID of the inserted particle.
  * \param[in] (x,y,z) the position vector of the inserted particle.
  * \param[in] r the radius of the particle. */
@@ -320,7 +352,7 @@ void container_poly_3d::put_parallel(int i,double x,double y,double z,double r) 
             // Otherwise, store it into the overflow array to reconcile later.
             // This routine can only be accessed by one thread at a time, in
             // case the overflow buffer needs to be extended.
-#pragma omp critical
+#pragma omp critical(voro_overflow)
             {
                 if(oflow_co>=oflow_mem) add_overflow_memory();
                 int *idp=ijk_m_id_oflow+3*oflow_co;
@@ -333,17 +365,22 @@ void container_poly_3d::put_parallel(int i,double x,double y,double z,double r) 
 }
 
 /** Adds an array of particle positions to the container using multithreaded
- * insertion.
+ * insertion. The particles are given IDs from 0 to num-1, and the overflow
+ * buffer is reconciled at the end, so that the container is ready for use.
  * \param[in] pt_list a pointer to the array of positions, stored as (x,y,z,r)
  *                    quadruplets.
  * \param[in] num the number of particles.
- * \param[in] nt_ the number of threads to use. */
+ * \param[in] nt_ the number of threads to use, which is limited to the number
+ *                given when the container was created, since each thread
+ *                records its own maximum radius. */
 void container_poly_3d::add_parallel(double *pt_list,int num,int nt_){
+    if(nt_>nt) nt_=nt;
 #pragma omp parallel for num_threads(nt_)
     for(int i=0;i<num;i++) {
         double *pp=pt_list+4*i;
         put_parallel(i,*pp,pp[1],pp[2],pp[3]);
     }
+    put_reconcile_overflow();
 }
 
 /** Adds the particles stored in the overflow buffer to the container. */
@@ -418,7 +455,7 @@ void container_poly_3d::put(particle_order &vo,int n,double x,double y,double z,
  * false otherwise. */
 bool container_base_3d::put_locate_block(int &ijk,double &x,double &y,double &z) {
     if(put_remap(ijk,x,y,z)) {
-        if(co[ijk]==mem[ijk]) add_particle_memory(ijk,co[ijk]);
+        if(co[ijk]>=mem[ijk]) add_particle_memory(ijk,co[ijk]);
         return true;
     }
 #if VOROPP_REPORT_OUT_OF_BOUNDS ==1
@@ -439,20 +476,25 @@ bool container_base_3d::put_locate_block(int &ijk,double &x,double &y,double &z)
 inline bool container_base_3d::put_remap(int &ijk,double &x,double &y,double &z) {
     int l;
 
+    // Reject positions that are not finite, or so far away that the block
+    // indices would overflow. The test is written so that NaN fails it.
+    double fx=(x-ax)*xsp,fy=(y-ay)*ysp,fz=(z-az)*zsp;
+    if(!(fabs(fx)<max_block_offset&&fabs(fy)<max_block_offset&&fabs(fz)<max_block_offset)) return false;
+
     // On a non-periodic axis, the container is the closed interval [a,b]. A
     // particle on the upper wall, or just below it, can be mapped to the
     // block past the last one, by rounding, so it is put in the last block.
-    ijk=step_int((x-ax)*xsp);
+    ijk=step_int(fx);
     if(x_prd) {l=step_mod(ijk,nx);x+=boxx*(l-ijk);ijk=l;}
     else if(ijk<0) return false;
     else if(ijk>=nx) {if(x<=bx) ijk=nx-1;else return false;}
 
-    int j=step_int((y-ay)*ysp);
+    int j=step_int(fy);
     if(y_prd) {l=step_mod(j,ny);y+=boxy*(l-j);j=l;}
     else if(j<0) return false;
     else if(j>=ny) {if(y<=by) j=ny-1;else return false;}
 
-    int k=step_int((z-az)*zsp);
+    int k=step_int(fz);
     if(z_prd) {l=step_mod(k,nz);z+=boxz*(l-k);k=l;}
     else if(k<0) return false;
     else if(k>=nz) {if(z<=bz) k=nz-1;else return false;}
@@ -472,21 +514,32 @@ inline bool container_base_3d::put_remap(int &ijk,double &x,double &y,double &z)
  * \return True if the particle is within the container or can be remapped into
  * it, false if it lies outside of the container bounds. */
 inline bool container_base_3d::remap(int &ai,int &aj,int &ak,int &ci,int &cj,int &ck,double &x,double &y,double &z,int &ijk) {
-    ci=step_int((x-ax)*xsp);
+
+    // Reject positions that are not finite, or so far away that the block
+    // indices would overflow. The test is written so that NaN fails it.
+    double fx=(x-ax)*xsp,fy=(y-ay)*ysp,fz=(z-az)*zsp;
+    if(!(fabs(fx)<max_block_offset&&fabs(fy)<max_block_offset&&fabs(fz)<max_block_offset)) return false;
+
+    // On a non-periodic axis, the container is the closed interval [a,b], as
+    // in put_remap, so a point on the upper wall is put in the last block
+    ci=step_int(fx);
     if(ci<0||ci>=nx) {
         if(x_prd) {ai=step_div(ci,nx);x-=ai*(bx-ax);ci-=ai*nx;}
+        else if(ci>=nx&&x<=bx) {ai=0;ci=nx-1;}
         else return false;
     } else ai=0;
 
-    cj=step_int((y-ay)*ysp);
+    cj=step_int(fy);
     if(cj<0||cj>=ny) {
         if(y_prd) {aj=step_div(cj,ny);y-=aj*(by-ay);cj-=aj*ny;}
+        else if(cj>=ny&&y<=by) {aj=0;cj=ny-1;}
         else return false;
     } else aj=0;
 
-    ck=step_int((z-az)*zsp);
+    ck=step_int(fz);
     if(ck<0||ck>=nz) {
         if(z_prd) {ak=step_div(ck,nz);z-=ak*(bz-az);ck-=ak*nz;}
+        else if(ck>=nz&&z<=bz) {ak=0;ck=nz-1;}
         else return false;
     } else ak=0;
 
@@ -513,8 +566,7 @@ bool container_3d::find_voronoi_cell(double x,double y,double z,double &rx,doubl
     // If the given vector lies outside the domain, but the container
     // is periodic, then remap it back into the domain
     if(!remap(ai,aj,ak,ci,cj,ck,x,y,z,ijk)) return false;
-    const int tn=t_num();
-    vc[tn]->find_voronoi_cell(x,y,z,ci,cj,ck,ijk,w,mrs);
+    vc[thread_num()]->find_voronoi_cell(x,y,z,ci,cj,ck,ijk,w,mrs);
 
     if(w.ijk!=-1) {
 
@@ -552,8 +604,7 @@ bool container_poly_3d::find_voronoi_cell(double x,double y,double z,double &rx,
     // If the given vector lies outside the domain, but the container is
     // periodic, then remap it back into the domain
     if(!remap(ai,aj,ak,ci,cj,ck,x,y,z,ijk)) return false;
-    const int tn=t_num();
-    vc[tn]->find_voronoi_cell(x,y,z,ci,cj,ck,ijk,w,mrs);
+    vc[thread_num()]->find_voronoi_cell(x,y,z,ci,cj,ck,ijk,w,mrs);
 
     if(w.ijk!=-1) {
 
@@ -634,7 +685,7 @@ void container_poly_3d::import(FILE *fp) {
 }
 
 /** Import a list of particles from an open file stream, also storing the order
- * of that the particles are read. Entries of four numbers (Particle ID, x
+ * of that the particles are read. Entries of five numbers (Particle ID, x
  * position, y position, z position, radius) are searched for. If the file
  * cannot be successfully read, then the routine causes a fatal error.
  * \param[in,out] vo a reference to an ordering class to use.
@@ -646,7 +697,7 @@ void container_poly_3d::import(particle_order &vo,FILE *fp) {
     if(j!=EOF) voro_fatal_error("File import error",VOROPP_FILE_ERROR);
 }
 
-/** Outputs the a list of all the container regions along with the number of
+/** Outputs a list of all the container regions along with the number of
  * particles stored within each. */
 void container_base_3d::region_count() {
     int i,j,k,*cop=co;
@@ -657,12 +708,15 @@ void container_base_3d::region_count() {
 /** Clears a container of particles. */
 void container_3d::clear() {
     for(int *cop=co;cop<co+nxyz;cop++) *cop=0;
+    oflow_co=0;
 }
 
 /** Clears a container of particles, also clearing resetting the maximum radius
  * to zero. */
 void container_poly_3d::clear() {
     for(int *cop=co;cop<co+nxyz;cop++) *cop=0;
+    oflow_co=0;
+    for(int l=0;l<nt;l++) max_r[l]=0;
     max_radius=0;
 }
 
@@ -761,9 +815,8 @@ void container_3d::draw_cells_pov(FILE *fp) {
     }
 }
 
-/** Computes the Voronoi cells and saves customized information about
+/** Computes all the Voronoi cells and saves customized information about
  * them.
- * \param[in] vl the loop class to use.
  * \param[in] format the custom output string to use.
  * \param[in] fp a file handle to write to. */
 void container_3d::print_custom(const char *format,FILE *fp) {
@@ -790,18 +843,38 @@ void container_3d::print_custom(const char *format,FILE *fp) {
  * Voronoi algorithm, without any additional calculations such as volume
  * evaluation or cell output. */
 void container_3d::compute_all_cells() {
-    voronoicell_3d c(*this);
-    for(iterator cli=begin();cli<end();cli++) compute_cell(c,cli);
+#pragma omp parallel num_threads(nt)
+    {
+        voronoicell_3d c(*this);
+#pragma omp for schedule(dynamic)
+        for(int ijk=0;ijk<nxyz;ijk++) for(int q=0;q<co[ijk];q++) compute_cell(c,ijk,q);
+    }
 }
 
-/** Calculates all of the Voronoi cells and sums their volumes. In most cases
- * without walls, the sum of the Voronoi cell volumes should equal the volume
- * of the container to numerical precision.
+/** Calculates all of the Voronoi cells and sums their volumes, using as many
+ * threads as the container was created with. In most cases without walls, the
+ * sum of the Voronoi cell volumes should equal the volume of the container to
+ * numerical precision.
  * \return The sum of all of the computed Voronoi volumes. */
 double container_3d::sum_cell_volumes() {
-    voronoicell_3d c(*this);
-    double vol=0;
-    for(iterator cli=begin();cli<end();cli++) if(compute_cell(c,cli)) vol+=c.volume();
+    double *bvol=new double[nxyz],vol=0;
+
+    // Compute the total volume of the cells in each block, using all of the
+    // threads that the container was set up for. The block totals are then
+    // added in order, so that the result doesn't depend on the number of
+    // threads.
+#pragma omp parallel num_threads(nt)
+    {
+        voronoicell_3d c(*this);
+#pragma omp for schedule(dynamic)
+        for(int ijk=0;ijk<nxyz;ijk++) {
+            double v=0;
+            for(int q=0;q<co[ijk];q++) if(compute_cell(c,ijk,q)) v+=c.volume();
+            bvol[ijk]=v;
+        }
+    }
+    for(int ijk=0;ijk<nxyz;ijk++) vol+=bvol[ijk];
+    delete [] bvol;
     return vol;
 }
 
@@ -820,7 +893,7 @@ void container_poly_3d::draw_particles(FILE *fp) {
 void container_poly_3d::draw_particles_pov(FILE *fp) {
     for(iterator cli=begin();cli<end();cli++) {
         int ijk=cli->ijk,q=cli->q;
-        double *pp=p[ijk]+3*q;
+        double *pp=p[ijk]+4*q;
         fprintf(fp,"// id %d\nsphere{<%g,%g,%g>,%g}\n",
                 id[ijk][q],*pp,pp[1],pp[2],pp[3]);
     }
@@ -848,9 +921,8 @@ void container_poly_3d::draw_cells_pov(FILE *fp) {
     }
 }
 
-/** Computes the Voronoi cells and saves customized information about
+/** Computes all the Voronoi cells and saves customized information about
  * them.
- * \param[in] vl the loop class to use.
  * \param[in] format the custom output string to use.
  * \param[in] fp a file handle to write to. */
 void container_poly_3d::print_custom(const char *format,FILE *fp) {
@@ -877,18 +949,38 @@ void container_poly_3d::print_custom(const char *format,FILE *fp) {
  * Voronoi algorithm, without any additional calculations such as volume
  * evaluation or cell output. */
 void container_poly_3d::compute_all_cells() {
-    voronoicell_3d c(*this);
-    for(iterator cli=begin();cli<end();cli++) compute_cell(c,cli);
+#pragma omp parallel num_threads(nt)
+    {
+        voronoicell_3d c(*this);
+#pragma omp for schedule(dynamic)
+        for(int ijk=0;ijk<nxyz;ijk++) for(int q=0;q<co[ijk];q++) compute_cell(c,ijk,q);
+    }
 }
 
-/** Calculates all of the Voronoi cells and sums their volumes. In most cases
- * without walls, the sum of the Voronoi cell volumes should equal the volume
- * of the container to numerical precision.
+/** Calculates all of the Voronoi cells and sums their volumes, using as many
+ * threads as the container was created with. In most cases without walls, the
+ * sum of the Voronoi cell volumes should equal the volume of the container to
+ * numerical precision.
  * \return The sum of all of the computed Voronoi volumes. */
 double container_poly_3d::sum_cell_volumes() {
-    voronoicell_3d c(*this);
-    double vol=0;
-    for(iterator cli=begin();cli<end();cli++) if(compute_cell(c,cli)) vol+=c.volume();
+    double *bvol=new double[nxyz],vol=0;
+
+    // Compute the total volume of the cells in each block, using all of the
+    // threads that the container was set up for. The block totals are then
+    // added in order, so that the result doesn't depend on the number of
+    // threads.
+#pragma omp parallel num_threads(nt)
+    {
+        voronoicell_3d c(*this);
+#pragma omp for schedule(dynamic)
+        for(int ijk=0;ijk<nxyz;ijk++) {
+            double v=0;
+            for(int q=0;q<co[ijk];q++) if(compute_cell(c,ijk,q)) v+=c.volume();
+            bvol[ijk]=v;
+        }
+    }
+    for(int ijk=0;ijk<nxyz;ijk++) vol+=bvol[ijk];
+    delete [] bvol;
     return vol;
 }
 

@@ -12,10 +12,13 @@
 
 namespace voro {
 
-/** \brief Pure virtual class from which wall objects are derived.
+/** \brief Pure virtual class from which two-dimensional wall objects are
+ * derived.
  *
- * This is a pure virtual class for a generic wall object. A wall object can be
- * specified by deriving a new class from this and specifying the functions. */
+ * This is a pure virtual class for a generic two-dimensional wall object. A
+ * wall object can be specified by deriving a new class from this and
+ * specifying the functions. The library provides the wall_circle and
+ * wall_line classes. */
 class wall_2d {
     public:
         virtual ~wall_2d() {};
@@ -23,20 +26,23 @@ class wall_2d {
          * inside the wall object. */
         virtual bool point_inside(double x,double y) = 0;
         /** A pure virtual function for cutting a cell without
-         * neighbor-tracking with a wall. */
+         * neighbor-tracking with a wall. It should return false if the cut
+         * removes the cell entirely, and true otherwise. */
         virtual bool cut_cell(voronoicell_2d &c,double x,double y) = 0;
         /** A pure virtual function for cutting a cell with
-         * neighbor-tracking enabled with a wall. */
+         * neighbor-tracking enabled with a wall. It should return false if the
+         * cut removes the cell entirely, and true otherwise. */
         virtual bool cut_cell(voronoicell_neighbor_2d &c,double x,double y) = 0;
 };
 
-/** \brief A class for storing a list of pointers to walls.
+/** \brief A class for storing a list of pointers to two-dimensional walls.
  *
  * This class stores a list of pointers to wall classes. It contains several
  * simple routines that make use of the wall classes (such as telling whether a
  * given position is inside all of the walls or not). It can be used by itself,
- * but also forms part of container_base, for associating walls with this
- * class. */
+ * but also forms part of container_base_2d, for associating walls with a
+ * container. The list only stores pointers, so each wall object must exist
+ * for as long as the list is used. */
 class wall_list_2d {
     public:
         /** An array holding pointers to wall objects. */
@@ -83,10 +89,13 @@ class wall_list_2d {
         int current_wall_size;
 };
 
-/** \brief Pure virtual class from which wall objects are derived.
+/** \brief Pure virtual class from which three-dimensional wall objects are
+ * derived.
  *
- * This is a pure virtual class for a generic wall object. A wall object can be
- * specified by deriving a new class from this and specifying the functions. */
+ * This is a pure virtual class for a generic three-dimensional wall object. A
+ * wall object can be specified by deriving a new class from this and
+ * specifying the functions. The library provides the wall_sphere, wall_plane,
+ * wall_cylinder, and wall_cone classes. */
 class wall_3d {
     public:
         virtual ~wall_3d() {}
@@ -94,20 +103,23 @@ class wall_3d {
          * inside the wall object. */
         virtual bool point_inside(double x,double y,double z) = 0;
         /** A pure virtual function for cutting a cell without
-         * neighbor-tracking with a wall. */
+         * neighbor-tracking with a wall. It should return false if the cut
+         * removes the cell entirely, and true otherwise. */
         virtual bool cut_cell(voronoicell_3d &c,double x,double y,double z) = 0;
         /** A pure virtual function for cutting a cell with
-         * neighbor-tracking enabled with a wall. */
+         * neighbor-tracking enabled with a wall. It should return false if the
+         * cut removes the cell entirely, and true otherwise. */
         virtual bool cut_cell(voronoicell_neighbor_3d &c,double x,double y,double z) = 0;
 };
 
-/** \brief A class for storing a list of pointers to walls.
+/** \brief A class for storing a list of pointers to three-dimensional walls.
  *
  * This class stores a list of pointers to wall classes. It contains several
  * simple routines that make use of the wall classes (such as telling whether a
  * given position is inside all of the walls or not). It can be used by itself,
- * but also forms part of container_base, for associating walls with this
- * class. */
+ * but also forms part of container_base_3d, for associating walls with a
+ * container. The list only stores pointers, so each wall object must exist
+ * for as long as the list is used. */
 class wall_list_3d {
     public:
         /** An array holding pointers to wall objects. */

@@ -31,7 +31,16 @@ struct particle_record_3d {
     int dk;
 };
 
-/** \brief Template for carrying out Voronoi cell computations. */
+/** \brief Template for carrying out three-dimensional Voronoi cell
+ * computations.
+ *
+ * This template contains the routines and data structures, such as a mask and
+ * a queue of blocks, for computing a Voronoi cell by searching outward from
+ * a particle and cutting the cell by the planes of nearby particles. It is
+ * used by the container_3d, container_poly_3d, container_triclinic, and
+ * container_triclinic_poly classes. Since the mask and the queue change during
+ * a computation, each container holds one voro_compute_3d object for each
+ * thread. */
 template <class c_class>
 class voro_compute_3d {
     public:
@@ -67,8 +76,9 @@ class voro_compute_3d {
         /** This array holds the numerical IDs of each particle in each
          * computational box. */
         int **id;
-        /** A two dimensional array holding particle positions. For the derived
-         * container_poly class, this also holds particle radii. */
+        /** A two dimensional array holding particle positions. For the
+         * container_poly_3d and container_triclinic_poly classes, this also
+         * holds particle radii. */
         double **p;
         /** An array holding the number of particles within each computational
          * box of the container. */

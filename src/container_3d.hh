@@ -29,15 +29,22 @@ class subset_info_3d;
  * This class represents a system of particles in a three-dimensional
  * rectangular box. Any combination of non-periodic and periodic coordinates
  * can be used in the three coordinate directions. The class is not intended
- * for direct use, but instead forms the base of the container and
- * container_poly classes that add specialized routines for computing the
+ * for direct use, but instead forms the base of the container_3d and
+ * container_poly_3d classes that add specialized routines for computing the
  * regular and radical Voronoi tessellations respectively. It contains routines
- * that are commonly between these two classes, such as those for drawing the
- * domain, and placing particles within the internal data structure.
+ * that are common to these two classes, such as those for drawing the domain,
+ * placing particles within the internal data structure, and creating
+ * iterators over the particles.
  *
- * The class is derived from the wall_list class, which encapsulates routines
- * for associating walls with the container, and the voro_base class, which
- * encapsulates routines about the underlying computational grid. */
+ * The derived classes hold one Voronoi computation object for each thread, so
+ * that several OpenMP threads can compute Voronoi cells at the same time. The
+ * number of threads is set when the container is created, and it can be
+ * changed later with change_number_thread().
+ *
+ * The class is derived from the wall_list_3d class, which encapsulates
+ * routines for associating walls with the container, and the voro_base_3d
+ * class, which encapsulates routines about the underlying computational grid.
+ */
 class container_base_3d : public voro_base_3d, public wall_list_3d {
     public:
         /** The minimum x coordinate of the container. */
@@ -68,7 +75,7 @@ class container_base_3d : public voro_base_3d, public wall_list_3d {
          * computational box. */
         int **id;
         /** A two dimensional array holding particle positions. For the derived
-         * container_poly class, this also holds particle radii. */
+         * container_poly_3d class, this also holds particle radii. */
         double **p;
         /** This array holds the number of particles within each computational
          * box of the container. */
@@ -81,8 +88,8 @@ class container_base_3d : public voro_base_3d, public wall_list_3d {
         /** The amount of memory in the array structure for each particle. This
          * is set to 3 when the basic class is initialized, so that the array
          * holds (x,y,z) positions. If the container class is initialized as
-         * part of the derived class container_poly, then this is set to 4, to
-         * also hold the particle radii. */
+         * part of the derived class container_poly_3d, then this is set to 4,
+         * to also hold the particle radii. */
         const int ps;
         container_base_3d(double ax_,double bx_,double ay_,double by_,double az_,double bz_,
                 int nx_,int ny_,int nz_,bool x_prd_,bool y_prd_,bool z_prd_,
@@ -91,19 +98,19 @@ class container_base_3d : public voro_base_3d, public wall_list_3d {
         bool point_inside(double x,double y,double z);
         void region_count();
         /** Initializes the Voronoi cell prior to a compute_cell operation for
-         * a specific particle being carried out by a voro_compute class. The
-         * cell is initialized to fill the entire container. For non-periodic
-         * coordinates, this is set by the position of the walls. For periodic
-         * coordinates, the space is equally divided in either direction from
-         * the particle's initial position. Plane cuts made by any walls that
-         * have been added are then applied to the cell.
+         * a specific particle being carried out by the voro_compute_3d
+         * template. The cell is initialized to fill the entire container. For
+         * non-periodic coordinates, this is set by the container boundaries.
+         * For periodic coordinates, the space is equally divided in either
+         * direction from the particle's initial position. Plane cuts made by
+         * any walls that have been added are then applied to the cell.
          * \param[in,out] c a reference to a voronoicell_3d object.
          * \param[in] ijk the block that the particle is within.
          * \param[in] q the index of the particle within its block.
          * \param[in] (ci,cj,ck) the coordinates of the block in the container
          *                       coordinate system.
          * \param[out] (i,j,k) the coordinates of the test block relative to
-         *                     the voro_compute coordinate system.
+         *                     the voro_compute_3d coordinate system.
          * \param[out] (x,y,z) the position of the particle.
          * \param[out] disp a block displacement used internally by the
          *                  compute_cell routine.
@@ -123,12 +130,12 @@ class container_base_3d : public voro_base_3d, public wall_list_3d {
             return true;
         }
         /** Initializes parameters for a find_voronoi_cell call within the
-         * voro_compute template.
+         * voro_compute_3d template.
          * \param[in] (ci,cj,ck) the coordinates of the test block in the
          *                       container coordinate system.
          * \param[in] ijk the index of the test block
          * \param[out] (i,j,k) the coordinates of the test block relative to
-         *                     the voro_compute coordinate system.
+         *                     the voro_compute_3d coordinate system.
          * \param[out] disp a block displacement used internally by the
          *                  find_voronoi_cell routine. */
         inline void initialize_search(int ci,int cj,int ck,int ijk,int &i,int &j,int &k,int &disp) {
@@ -177,7 +184,7 @@ class container_base_3d : public voro_base_3d, public wall_list_3d {
             fclose(fp);
         }
         void draw_domain_pov(FILE *fp=stdout);
-        /** Draws an outline of the domain in Gnuplot format.
+        /** Draws an outline of the domain in POV-Ray format.
          * \param[in] filename the filename to write to. */
         inline void draw_domain_pov(const char* filename) {
             FILE *fp=safe_fopen(filename,"w");
@@ -193,7 +200,7 @@ class container_base_3d : public voro_base_3d, public wall_list_3d {
         }
         /** Gets the position of the particle currently pointed at by an
          * iterator.
-         * \param[in] c_iter_3d cli a reference to the iterator class.
+         * \param[in] cli a reference to the iterator.
          * \param[out] (x,y,z) the particle position vector. */
         template<class c_iter_3d>
         inline void pos(c_iter_3d &cli,double &x,double &y,double &z) {
@@ -202,7 +209,7 @@ class container_base_3d : public voro_base_3d, public wall_list_3d {
         }
         /** Returns the ID of the particle currently pointed at by an
          * iterator.
-         * \param[in] c_iter_3d cli a reference to the iterator class.
+         * \param[in] cli a reference to the iterator.
          * \return The particle ID. */
         template<class c_iter_3d>
         inline int pid(c_iter_3d &cli) {
@@ -228,6 +235,15 @@ class container_base_3d : public voro_base_3d, public wall_list_3d {
         inline bool remap(int &ai,int &aj,int &ak,int &ci,int &cj,int &ck,double &x,double &y,double &z,int &ijk);
         /** The maximum number of threads that can be used for computation. */
         int nt;
+        /** Returns the number of the current thread, which selects the
+         * Voronoi computation object to use. The program stops with an error
+         * if the number is too large, since that would access memory outside
+         * the array of computation objects. */
+        inline int thread_num() {
+            int tn=t_num();
+            if(tn>=nt) voro_fatal_error("Thread number exceeds the number of threads given when the container was created; use change_number_thread to increase it",VOROPP_INTERNAL_ERROR);
+            return tn;
+        }
         /** The number of particles in the overflow buffer. */
         int oflow_co;
         /** The current size of the overflow buffer for multithreaded insertion
@@ -260,10 +276,10 @@ class container_3d : public container_base_3d, public radius_mono {
         void add_parallel(double *pt_list,int num,int nt_);
         void import(FILE *fp=stdin);
         void import(particle_order &vo,FILE *fp=stdin);
-        /** Imports a list of particles from an open file stream into the
-         * container. Entries of four numbers (Particle ID, x position, y
-         * position, z position) are searched for. If the file cannot be
-         * successfully read, then the routine causes a fatal error.
+        /** Imports a list of particles from a file into the container.
+         * Entries of four numbers (Particle ID, x position, y position, z
+         * position) are searched for. If the file cannot be successfully
+         * read, then the routine causes a fatal error.
          * \param[in] filename the name of the file to open and read
          *                     from. */
         inline void import(const char* filename) {
@@ -271,11 +287,11 @@ class container_3d : public container_base_3d, public radius_mono {
             import(fp);
             fclose(fp);
         }
-        /** Imports a list of particles from an open file stream into the
-         * container. Entries of four numbers (Particle ID, x position, y
-         * position, z position) are searched for. In addition, the order in
-         * which particles are read is saved into an ordering class. If the
-         * file cannot be successfully read, then the routine causes a fatal
+        /** Imports a list of particles from a file into the container.
+         * Entries of four numbers (Particle ID, x position, y position, z
+         * position) are searched for. In addition, the order in which
+         * particles are read is saved into an ordering class. If the file
+         * cannot be successfully read, then the routine causes a fatal
          * error.
          * \param[in,out] vo the ordering class to use.
          * \param[in] filename the name of the file to open and read from. */
@@ -339,8 +355,7 @@ class container_3d : public container_base_3d, public radius_mono {
         template<class v_cell>
         inline bool compute_cell(v_cell &c,int ijk,int q) {
             int k=ijk/nxy,ijkt=ijk-nxy*k,j=ijkt/nx,i=ijkt-j*nx;
-            const int tn=t_num();
-            return vc[tn]->compute_cell(c,ijk,q,i,j,k);
+            return vc[thread_num()]->compute_cell(c,ijk,q,i,j,k);
         }
         /** Computes the Voronoi cell for a particle currently being referenced
          * by an iterator.
@@ -355,6 +370,9 @@ class container_3d : public container_base_3d, public radius_mono {
             return compute_cell(c,cli->ijk,cli->q);
         }
         /** Computes the Voronoi cell for a ghost particle at a given location.
+         * The ghost particle is temporarily added to the container, so this
+         * routine must not be called while other threads are adding
+         * particles or computing cells in the same container.
          * \param[out] c a Voronoi cell class in which to store the
          *               computed cell.
          * \param[in] (x,y,z) the location of the ghost particle.
@@ -380,10 +398,10 @@ class container_3d : public container_base_3d, public radius_mono {
         friend class voro_compute_3d<container_3d>;
 };
 
-/** \brief Extension of the container_base class for computing radical Voronoi
- * tessellations.
+/** \brief Extension of the container_base_3d class for computing radical
+ * Voronoi tessellations.
  *
- * This class is an extension of container_base class that has routines
+ * This class is an extension of the container_base_3d class that has routines
  * specifically for computing the radical Voronoi tessellation that depends on
  * the particle radii. */
 class container_poly_3d : public container_base_3d, public radius_poly_3d {
@@ -400,11 +418,10 @@ class container_poly_3d : public container_base_3d, public radius_poly_3d {
         void add_parallel(double *pt_list,int num,int nt_);
         void import(FILE *fp=stdin);
         void import(particle_order &vo,FILE *fp=stdin);
-        /** Imports a list of particles from an open file stream into the
-         * container_poly class. Entries of five numbers (Particle ID, x
-         * position, y position, z position, radius) are searched for. If the
-         * file cannot be successfully read, then the routine causes a fatal
-         * error.
+        /** Imports a list of particles from a file into the container.
+         * Entries of five numbers (Particle ID, x position, y position, z
+         * position, radius) are searched for. If the file cannot be
+         * successfully read, then the routine causes a fatal error.
          * \param[in] filename the name of the file to open and read
          *                     from. */
         inline void import(const char* filename) {
@@ -412,12 +429,12 @@ class container_poly_3d : public container_base_3d, public radius_poly_3d {
             import(fp);
             fclose(fp);
         }
-        /** Imports a list of particles from an open file stream into the
-         * container_poly class. Entries of five numbers (Particle ID, x
-         * position, y position, z position, radius) are searched for. In
-         * addition, the order in which particles are read is saved into an
-         * ordering class. If the file cannot be successfully read, then the
-         * routine causes a fatal error.
+        /** Imports a list of particles from a file into the container.
+         * Entries of five numbers (Particle ID, x position, y position, z
+         * position, radius) are searched for. In addition, the order in which
+         * particles are read is saved into an ordering class. If the file
+         * cannot be successfully read, then the routine causes a fatal
+         * error.
          * \param[in,out] vo the ordering class to use.
          * \param[in] filename the name of the file to open and read from. */
         inline void import(particle_order &vo,const char* filename) {
@@ -444,7 +461,7 @@ class container_poly_3d : public container_base_3d, public radius_poly_3d {
             fclose(fp);
         }
         void draw_cells_gnuplot(FILE *fp=stdout);
-        /** Compute all Voronoi cells and saves the output in Gnuplot format.
+        /** Computes all Voronoi cells and saves the output in Gnuplot format.
          * \param[in] filename the name of the file to write to. */
         inline void draw_cells_gnuplot(const char *filename) {
             FILE *fp=safe_fopen(filename,"w");
@@ -460,8 +477,9 @@ class container_poly_3d : public container_base_3d, public radius_poly_3d {
             fclose(fp);
         }
         void print_custom(const char *format,FILE *fp=stdout);
-        /** Computes the Voronoi cells and saves customized information about
-         * them.
+        /** Computes all the Voronoi cells and saves customized information
+         * about them.
+         * \param[in] format the custom output string to use.
          * \param[in] filename the name of the file to write to. */
         void print_custom(const char *format,const char *filename) {
             FILE *fp=safe_fopen(filename,"w");
@@ -479,8 +497,7 @@ class container_poly_3d : public container_base_3d, public radius_poly_3d {
         template<class v_cell>
         inline bool compute_cell(v_cell &c,int ijk,int q) {
             int k=ijk/nxy,ijkt=ijk-nxy*k,j=ijkt/nx,i=ijkt-j*nx;
-            const int tn=t_num();
-            return vc[tn]->compute_cell(c,ijk,q,i,j,k);
+            return vc[thread_num()]->compute_cell(c,ijk,q,i,j,k);
         }
         /** Computes the Voronoi cell for a particle currently being referenced
          * by an iterator.
@@ -495,6 +512,9 @@ class container_poly_3d : public container_base_3d, public radius_poly_3d {
             return compute_cell(c,cli->ijk,cli->q);
         }
         /** Computes the Voronoi cell for a ghost particle at a given location.
+         * The ghost particle is temporarily added to the container, so this
+         * routine must not be called while other threads are adding
+         * particles or computing cells in the same container.
          * \param[out] c a Voronoi cell class in which to store the
          *               computed cell.
          * \param[in] (x,y,z) the location of the ghost particle.

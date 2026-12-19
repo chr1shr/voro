@@ -10,41 +10,40 @@
 
 #include <cstdio>
 
-#ifdef _OPENMP
-#include "omp.h"
-
-inline int max_t(int thread_number) {
-    if(thread_number!=0) {
-        return thread_number;
-    }
-    else {
-        return omp_get_max_threads();
-    }
-}
-inline int t_num() {return omp_get_thread_num();}
-inline double wtime() {return omp_get_wtime();}
-#else
-inline int max_t(int thread_number) {
-    return 1;
-}
-inline int t_num() {
-    return 0;
-}
-inline double wtime() {
-    return 0.;
-}
-#endif
-
 #include <cmath>
 
+#ifdef _OPENMP
+#include "omp.h"
+#endif
+
 namespace voro {
+
+/** Returns the number of the current OpenMP thread, or zero if OpenMP is not
+ * enabled. */
+inline int t_num() {
+#ifdef _OPENMP
+    return omp_get_thread_num();
+#else
+    return 0;
+#endif
+}
+
+/** Returns the OpenMP wall clock time in seconds, or zero if OpenMP is not
+ * enabled. */
+inline double wtime() {
+#ifdef _OPENMP
+    return omp_get_wtime();
+#else
+    return 0.;
+#endif
+}
 
 /** \brief Class containing all of the routines that are specific to computing
  * the regular Voronoi tessellation.
  *
- * The container and container_periodic classes are derived from this class,
- * and during the Voronoi cell computation, these routines are used to create
- * the regular Voronoi tessellation. */
+ * The container_2d, container_3d, and container_triclinic classes are derived
+ * from this class, and during the Voronoi cell computation, these routines are
+ * used to create the regular Voronoi tessellation. */
 class radius_mono {
     protected:
         /** This is called prior to computing a Voronoi cell for a given
@@ -95,12 +94,12 @@ class radius_mono {
         inline bool r_scale_check(double &rs,double mrs,int ijk,int q,double &r_rad) {return rs<mrs;}
 };
 
-/**  \brief Class containing all of the routines that are specific to computing
- * the radical Voronoi tessellation.
+/** \brief Class containing all of the routines that are specific to computing
+ * the three-dimensional radical Voronoi tessellation.
  *
- * The container_poly and container_periodic_poly classes are derived from this
- * class, and during the Voronoi cell computation, these routines are used to
- * create the radical Voronoi tessellation. */
+ * The container_poly_3d and container_triclinic_poly classes are derived from
+ * this class, and during the Voronoi cell computation, these routines are used
+ * to create the radical Voronoi tessellation. */
 class radius_poly_3d {
     public:
         /** A two-dimensional array holding particle positions and radii. */
@@ -180,6 +179,12 @@ class radius_poly_3d {
 
 };
 
+/** \brief Class containing all of the routines that are specific to computing
+ * the two-dimensional radical Voronoi tessellation.
+ *
+ * The container_poly_2d class is derived from this class, and during the
+ * Voronoi cell computation, these routines are used to create the radical
+ * Voronoi tessellation. */
 class radius_poly_2d {
     public:
         /** A two-dimensional array holding particle positions and radii. */

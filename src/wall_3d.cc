@@ -26,7 +26,12 @@ bool wall_sphere::point_inside(double x,double y,double z) {
 template<class v_cell>
 bool wall_sphere::cut_cell_base(v_cell &c,double x,double y,double z) {
     double xd=x-xc,yd=y-yc,zd=z-zc,dq=xd*xd+yd*yd+zd*zd;
-    if(dq>1e-5) {
+
+    // If the particle is at the center of the sphere, then there is no
+    // well-defined direction for the cutting plane, so the cut is skipped.
+    // The test is relative to the sphere radius, so it works at any length
+    // scale.
+    if(dq>1e-20*rc*rc) {
         dq=2*(sqrt(dq)*rc-dq);
         return c.nplane(xd,yd,zd,dq,w_id);
     }
@@ -73,7 +78,12 @@ bool wall_cylinder::cut_cell_base(v_cell &c,double x,double y,double z) {
     double xd=x-xc,yd=y-yc,zd=z-zc,pa=(xd*xa+yd*ya+zd*za)*asi;
     xd-=xa*pa;yd-=ya*pa;zd-=za*pa;
     pa=xd*xd+yd*yd+zd*zd;
-    if(pa>1e-5) {
+
+    // If the particle is on the axis of the cylinder, then there is no
+    // well-defined direction for the cutting plane, so the cut is skipped.
+    // The test is relative to the cylinder radius, so it works at any length
+    // scale.
+    if(pa>1e-20*rc*rc) {
         pa=2*(sqrt(pa)*rc-pa);
         return c.nplane(xd,yd,zd,pa,w_id);
     }
@@ -102,10 +112,16 @@ bool wall_cone::point_inside(double x,double y,double z) {
  * \return True if the cell still exists, false if the cell is deleted. */
 template<class v_cell>
 bool wall_cone::cut_cell_base(v_cell &c,double x,double y,double z) {
-    double xd=x-xc,yd=y-yc,zd=z-zc,xf,yf,zf,q,pa=(xd*xa+yd*ya+zd*za)*asi;
+    double xd=x-xc,yd=y-yc,zd=z-zc,xf,yf,zf,q,pa=(xd*xa+yd*ya+zd*za)*asi,
+           dsq=xd*xd+yd*yd+zd*zd;
     xd-=xa*pa;yd-=ya*pa;zd-=za*pa;
     pa=xd*xd+yd*yd+zd*zd;
-    if(pa>1e-5) {
+
+    // If the particle is on the axis of the cone, then there is no
+    // well-defined direction for the cutting plane, so the cut is skipped.
+    // The test is relative to the distance from the apex, so it works at any
+    // length scale.
+    if(pa>1e-20*dsq) {
         pa=1/sqrt(pa);
         q=sqrt(asi);
         xf=-sang*q*xa+cang*pa*xd;

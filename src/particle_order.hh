@@ -2,7 +2,7 @@
 // By Chris H. Rycroft and the Rycroft Group
 
 /** \file particle_order.hh
- * \brief Header file for the particle_order. */
+ * \brief Header file for the particle_order class. */
 
 #ifndef VOROPP_PARTICLE_ORDER_HH
 #define VOROPP_PARTICLE_ORDER_HH
@@ -21,12 +21,12 @@ namespace voro {
  * When particles are added to a container class, they are sorted into an
  * internal computational grid of blocks. The particle_order class provides a
  * mechanism for remembering which block particles were sorted into. The import
- * and put routines in the container class have variants that also take a
+ * and put routines in the container classes have variants that also take a
  * particle_order class. Each time they are called, they will store the block
  * that the particle was sorted into, plus the position of the particle within
- * the block. The particle_order class can used by the c_loop_order class to
- * specifically loop over the particles that have their information stored
- * within it. */
+ * the block. A container's begin(po) and end(po) routines then give an
+ * iterator_order that loops over the particles stored in a particle_order po,
+ * in the order in which they were added. */
 class particle_order {
     public:
         /** A pointer to the array holding the ordering. */
@@ -54,19 +54,14 @@ class particle_order {
          * \param[in] q the position within the block where the particle was
          *              placed. */
         inline void add(int ijk,int q) {
-            if(op==o+size) add_ordering_memory();
+
+            // Each record uses two integers, so the array has room for
+            // 2*size integers
+            if(op==o+(size<<1)) add_ordering_memory();
             *(op++)=ijk;*(op++)=q;
         }
     private:
         inline void add_ordering_memory() {
-            /*
-            int *no=new int[size*4];
-            memcpy(no,o,2*sizeof(int)*size);
-            delete [] o;
-            size<<=1;
-            o=no;op=o+size;
-            */
-
             int *no=new int[size<<2],*nop=no,*opp=o;
             while(opp<op) *(nop++)=*(opp++);
             delete [] o;
