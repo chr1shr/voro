@@ -122,19 +122,22 @@ bool c_loop_subset::out_of_bounds() {
 }
 
 /** Returns the next block to be tested in a loop, and updates the periodicity
- * vector if necessary. */
+ * vector if necessary. The variables (ci,cj,ck) count through the block range
+ * without periodic wrapping, and they are used to detect the end of the loop.
+ * The variables (i,j,k) hold the corresponding block indices within the
+ * container grid, which are needed by the compute_cell routine. */
 bool c_loop_subset::next_block() {
-	if(i<bi) {
-		i++;
-		if(ci<nx-1) {ci++;ijk++;} else {ci=0;ijk+=1-nx;px+=sx;}
+	if(ci<bi) {
+		ci++;
+		if(i<nx-1) {i++;ijk++;} else {i=0;ijk+=1-nx;px+=sx;}
 		return true;
-	} else if(j<bj) {
-		i=ai;ci=di;px=apx;j++;
-		if(cj<ny-1) {cj++;ijk+=inc1;} else {cj=0;ijk+=inc1-nxy;py+=sy;}
+	} else if(cj<bj) {
+		ci=ai;i=di;px=apx;cj++;
+		if(j<ny-1) {j++;ijk+=inc1;} else {j=0;ijk+=inc1-nxy;py+=sy;}
 		return true;
-	} else if(k<bk) {
-		i=ai;ci=di;j=aj;cj=dj;px=apx;py=apy;k++;
-		if(ck<nz-1) {ck++;ijk+=inc2;} else {ck=0;ijk+=inc2-nxyz;pz+=sz;}
+	} else if(ck<bk) {
+		ci=ai;i=di;cj=aj;j=dj;px=apx;py=apy;ck++;
+		if(k<nz-1) {k++;ijk+=inc2;} else {k=0;ijk+=inc2-nxyz;pz+=sz;}
 		return true;
 	} else return false;
 }

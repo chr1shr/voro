@@ -109,13 +109,13 @@ bool c_loop_subset_2d::out_of_bounds() {
 /** Returns the next block to be tested in a loop, and updates the periodicity
  * vector if necessary. */
 bool c_loop_subset_2d::next_block() {
-	if(i<bi) {
-		i++;
-		if(ci<nx-1) {ci++;ij++;} else {ci=0;ij+=1-nx;px+=sx;}
+	if(ci<bi) {
+		ci++;
+		if(i<nx-1) {i++;ij++;} else {i=0;ij+=1-nx;px+=sx;}
 		return true;
-	} else if(j<bj) {
-		i=ai;ci=di;px=apx;j++;
-		if(cj<ny-1) {cj++;ij+=inc1;} else {cj=0;ij+=inc1-nxy;py+=sy;}
+	} else if(cj<bj) {
+		ci=ai;i=di;px=apx;cj++;
+		if(j<ny-1) {j++;ij+=inc1;} else {j=0;ij+=inc1-nxy;py+=sy;}
 		return true;
 	} else return false;
 }

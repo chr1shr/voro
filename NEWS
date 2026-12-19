@@ -1,5 +1,23 @@
-Version 0.5 (...)
-===================
+Version 0.4.7 (December 19th 2026)
+==================================
+This is a bug-fix release of the 0.4 series, for compatibility with existing
+programs. Version 1.0, with multithreading and two-dimensional support, is
+developed on the dev branch and changes the programming interface.
+
+* Fixed a bug in the c_loop_subset class, which loops over the particles in a
+  sphere or box. In a periodic container, if the sphere or box extended below
+  the lower boundary, or was given one period above the container, the loop
+  could miss particles or read outside the block arrays. Cells computed
+  through the loop near the upper boundary could also be wrong, because
+  compute_cell received block indices outside the container grid. The same
+  fix was made to c_loop_subset_2d in the 2D code. Thanks to GitHub user
+  vvpisarev for reporting this and suggesting the fix (issue #47).
+* Added routines to compute the solid angles of the faces of a Voronoi cell.
+  Thanks to P. M. Larsen for contributing them (pull requests #21 and #22).
+* Fixed the CMake build when Voro++ is used in another project through
+  FetchContent, and made the command-line utility, examples, and Doxygen
+  documentation optional in CMake. Thanks to Chris Byrohl, Leon Brands, and
+  Leopold Talirz for these contributions (pull requests #19, #23, and #25).
 * Fixed typo in random_points.cc example. Thanks to Guo-Jie Gao (Osaka
   University) and Jose Adsuara (Universit of Valencia) for pointing this out.
 * Fixed documentation error in normals routine. Thanks to Jean Farago
