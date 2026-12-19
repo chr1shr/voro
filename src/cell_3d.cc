@@ -57,7 +57,7 @@ voronoicell_base_3d::~voronoicell_base_3d() {
 template<class vc_class>
 void voronoicell_base_3d::check_memory_for_copy(vc_class &vc,voronoicell_base_3d* vb) {
     while(current_vertex_order<vb->current_vertex_order) add_memory_vorder(vc);
-    for(int i=0;i<current_vertex_order;i++) while(mem[i]<vb->mec[i]) add_memory(vc,i);
+    for(int i=0;i<vb->current_vertex_order;i++) while(mem[i]<vb->mec[i]) add_memory(vc,i);
     while(current_vertices<vb->p) add_memory_vertices(vc);
 }
 
@@ -67,7 +67,8 @@ void voronoicell_base_3d::check_memory_for_copy(vc_class &vc,voronoicell_base_3d
 void voronoicell_base_3d::copy(voronoicell_base_3d* vb) {
     int i,j;
     p=vb->p;up=0;
-    for(i=0;i<current_vertex_order;i++) {
+    for(i=vb->current_vertex_order;i<current_vertex_order;i++) mec[i]=0;
+    for(i=0;i<vb->current_vertex_order;i++) {
         mec[i]=vb->mec[i];
         for(j=0;j<mec[i]*(2*i+1);j++) mep[i][j]=vb->mep[i][j];
         for(j=0;j<mec[i]*(2*i+1);j+=2*i+1) ed[mep[i][j+2*i]]=mep[i]+j;
@@ -414,11 +415,12 @@ void voronoicell_base_3d::construct_relations() {
  * routine from .
  * \param[in,out] up */
 inline bool voronoicell_base_3d::search_for_outside_edge(int &up) {
-    int i,lp,lw,*j=stackp2,sc2=stackp2-ds2;
+    int i,lp,lw,j=stackp2-ds2,sc2=stackp2-ds2;
     double l;
+    if(stackp2==stacke2) add_memory_ds2();
     *(stackp2++)=up;
-    while(j<stackp2) {
-        up=*(j++);
+    while(ds2+j<stackp2) {
+        up=ds2[j++];
         for(i=0;i<nu[up];i++) {
             lp=ed[up][i];
             lw=m_test(lp,l);
@@ -505,7 +507,7 @@ bool voronoicell_base_3d::definite_max(int &lp,int &ls,double &l,double &u,unsig
     // The point tp is marginal, so it will be necessary to do the flood-fill
     // search. Mark the point tp and the point qp, and search any remaining
     // neighbors of the point tp.
-    int *stackp=ds+1;
+    stackp=ds+1;
     flip(lp);
     flip(qp);
     *ds=qp;
@@ -515,8 +517,8 @@ bool voronoicell_base_3d::definite_max(int &lp,int &ls,double &l,double &u,unsig
         m_test(qp,q);
         if(q>l-big_tol) {
             if(stackp==stacke) add_memory_ds();
-            *(stackp++)=up;
-            flip(up);
+            *(stackp++)=qp;
+            flip(qp);
         }
         ts++;
     }
@@ -611,7 +613,7 @@ bool voronoicell_base_3d::definite_min(int &lp,int &us,double &l,double &u,unsig
     // The point tp is marginal, so it will be necessary to do the flood-fill
     // search. Mark the point tp and the point qp, and search any remaining
     // neighbors of the point tp.
-    int *stackp=ds+1;
+    stackp=ds+1;
     flip(up);
     flip(qp);
     *ds=qp;
@@ -621,8 +623,8 @@ bool voronoicell_base_3d::definite_min(int &lp,int &us,double &l,double &u,unsig
         m_test(qp,q);
         if(q<u+big_tol) {
             if(stackp==stacke) add_memory_ds();
-            *(stackp++)=lp;
-            flip(lp);
+            *(stackp++)=qp;
+            flip(qp);
         }
         ts++;
     }
@@ -707,7 +709,7 @@ bool voronoicell_base_3d::nplane(vc_class &vc,double x,double y,double z,double 
     int op=p;
 
     if(create_facet(vc,lp,ls,l,us,u,p_id)) return false;
-    int k=0;int xtra=0;
+    int k=0;
     while(xse+k<stackp3) {
         lp=xse[k++];
         uw=m_test(lp,l);
@@ -737,7 +739,6 @@ bool voronoicell_base_3d::nplane(vc_class &vc,double x,double y,double z,double 
                 if(create_facet(vc,lp,ls,l,us,u,p_id)) return false;
             }
         }
-        xtra++;
     }
 
     // Reset back pointers on extra search stack
@@ -775,7 +776,7 @@ bool voronoicell_base_3d::nplane(vc_class &vc,double x,double y,double z,double 
             qp=*edp;
             if(qp!=-1&&ed[qp][nu[qp]]!=-1) {
                 if(stackp==stacke) {
-                    int dis=stackp-dsp;
+                    int dis=dsp-ds;
                     add_memory_ds();
                     dsp=ds+dis;
                 }
@@ -1404,12 +1405,12 @@ template<class vc_class>
 bool voronoicell_base_3d::delete_connection(vc_class &vc,int j,int k,bool hand) {
     int q=hand?k:cycle_up(k,j);
     int i=nu[j]-1,l,*edp,*edd,m;
-#if VOROPP_VERBOSE >=1
     if(i<1) {
+#if VOROPP_VERBOSE >=1
         fputs("Zero order vertex formed\n",stderr);
+#endif
         return false;
     }
-#endif
     if(mec[i]==mem[i]) add_memory(vc,i);
     vc.n_set_aux1(i);
     for(l=0;l<q;l++) vc.n_copy_aux1(j,l);
@@ -1447,8 +1448,8 @@ bool voronoicell_base_3d::delete_connection(vc_class &vc,int j,int k,bool hand) 
  * search routine to fail. In the fall-back routine, we just test every edge to
  * find one straddling the plane. */
 bool voronoicell_base_3d::failsafe_find(int &lp,int &ls,int &us,double &l,double &u) {
-    fputs("Bailed out of convex calculation (not supported yet)\n",stderr);
-    exit(1);
+    voro_fatal_error("Bailed out of convex calculation (not supported yet)",VOROPP_INTERNAL_ERROR);
+    return false;
 /*    qw=1;lw=0;
     for(qp=0;qp<p;qp++) {
         qw=m_test(qp,q);
@@ -1544,6 +1545,58 @@ double voronoicell_base_3d::volume() {
     }
     reset_edges();
     return vol*fe;
+}
+
+/** Computes the solid angle subtended at the origin by a triangle, using the
+ * method of A. Van Oosterom and J. Strackee, "The Solid Angle of a Plane
+ * Triangle", IEEE Trans. Biomed. Eng. BME-30, 125-126 (1983),
+ * https://doi.org/10.1109/TBME.1983.325207 .
+ * \param[in] (a,b,c) unit vectors pointing to the three corners.
+ * \return The solid angle. */
+static double triangle_solid_angle(const double *a,const double *b,const double *c) {
+    double tp=a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]),
+           ab=a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+           bc=b[0]*c[0]+b[1]*c[1]+b[2]*c[2],
+           ca=c[0]*a[0]+c[1]*a[1]+c[2]*a[2];
+    return fabs(2*atan2(tp,1+ab+bc+ca));
+}
+
+/** Calculates the solid angle that each face of the Voronoi cell subtends at
+ * the particle position. Each face is divided into triangles that share one
+ * vertex. If the particle is at a vertex of a face, then that face is given a
+ * solid angle of zero. This routine was contributed by P. M. Larsen.
+ * \param[out] v the vector to store the results in. */
+void voronoicell_base_3d::solid_angles(std::vector<double> &v) {
+    double solid_angle;
+    std::vector<double> nm(3*p);
+    v.clear();
+    int i,j,k,l,m,n;
+
+    // Compute unit vectors pointing from the particle to each vertex
+    for(i=0;i<p;i++) {
+        double *pp=pts+3*i,r=pp[0]*pp[0]+pp[1]*pp[1]+pp[2]*pp[2];
+        r=r<=0?0:1/sqrt(r);
+        nm[3*i]=pp[0]*r;nm[3*i+1]=pp[1]*r;nm[3*i+2]=pp[2]*r;
+    }
+
+    // Loop over the faces, adding up the solid angles of the triangles
+    for(i=1;i<p;i++) for(j=0;j<nu[i];j++) {
+        k=ed[i][j];
+        if(k>=0) {
+            solid_angle=0;
+            ed[i][j]=-1-k;
+            l=cycle_up(ed[i][nu[i]+j],k);
+            m=ed[k][l];ed[k][l]=-1-m;
+            while(m!=i) {
+                n=cycle_up(ed[k][nu[k]+l],m);
+                solid_angle+=triangle_solid_angle(&nm[3*i],&nm[3*k],&nm[3*m]);
+                k=m;l=n;
+                m=ed[k][l];ed[k][l]=-1-m;
+            }
+            v.push_back(solid_angle);
+        }
+    }
+    reset_edges();
 }
 
 /** Calculates the areas of each face of the Voronoi cell and prints the
@@ -1727,9 +1780,11 @@ void voronoicell_base_3d::second_moment(double *m) {
 }
 
 /** Computes the maximum radius squared of a vertex from the center of the
- * cell. It can be used to determine when enough particles have been testing an
- * all planes that could cut the cell have been considered.
- * \return The maximum radius squared of a vertex.*/
+ * cell. It can be used to determine when enough particles have been tested
+ * that all planes that could cut the cell have been considered. Since the
+ * vertex positions are stored doubled, the returned value is four times the
+ * true maximum radius squared.
+ * \return Four times the maximum radius squared of a vertex. */
 double voronoicell_base_3d::max_radius_squared() {
     double r,s,*ptsp=pts+3,*ptse=pts+3*p;
     r=*pts*(*pts)+pts[1]*pts[1]+pts[2]*pts[2];
@@ -1765,15 +1820,18 @@ double voronoicell_base_3d::total_edge_distance() {
  * \param[in] fp a file handle to write to. */
 void voronoicell_base_3d::draw_pov(double x,double y,double z,FILE* fp) {
     int i,j,k;double *ptsp=pts,*pt2;
+    // The vertex positions are printed into strings first, so that edges of
+    // zero length (whose two ends print identically) can be skipped. Each %g
+    // conversion uses at most 13 characters, so the buffers can't overflow.
     char posbuf1[128],posbuf2[128];
     for(i=0;i<p;i++,ptsp+=3) {
-        sprintf(posbuf1,"%g,%g,%g",x+*ptsp*0.5,y+ptsp[1]*0.5,z+ptsp[2]*0.5);
+        snprintf(posbuf1,128,"%g,%g,%g",x+*ptsp*0.5,y+ptsp[1]*0.5,z+ptsp[2]*0.5);
         fprintf(fp,"sphere{<%s>,r}\n",posbuf1);
         for(j=0;j<nu[i];j++) {
             k=ed[i][j];
             if(k<i) {
                 pt2=pts+3*k;
-                sprintf(posbuf2,"%g,%g,%g",x+*pt2*0.5,y+0.5*pt2[1],z+0.5*pt2[2]);
+                snprintf(posbuf2,128,"%g,%g,%g",x+*pt2*0.5,y+0.5*pt2[1],z+0.5*pt2[2]);
                 if(strcmp(posbuf1,posbuf2)!=0) fprintf(fp,"cylinder{<%s>,<%s>,r}\n",posbuf1,posbuf2);
             }
         }
@@ -1861,15 +1919,12 @@ inline void voronoicell_base_3d::reset_edges() {
 */
 
 /** Checks to see if a given vertex is inside, outside or within the test
- * plane. If the point is far away from the test plane, the routine immediately
- * returns whether it is inside or outside. If the routine is close the the
- * plane and within the specified tolerance, then the special check_marginal()
- * routine is called.
+ * plane, using the tolerance tol.
  * \param[in] n the vertex to test.
  * \param[out] ans the result of the scalar product used in evaluating the
  *                 location of the point.
- * \return -1 if the point is inside the plane, 1 if the point is outside the
- *         plane, or 0 if the point is within the plane. */
+ * \return 0 if the point is inside the plane, 2 if the point is outside the
+ *         plane, or 1 if the point is within the tolerance of the plane. */
 unsigned int voronoicell_base_3d::m_test(int n,double &ans) {
     double *pp=pts+3*n;
     ans=*(pp++)*px;
@@ -1879,15 +1934,14 @@ unsigned int voronoicell_base_3d::m_test(int n,double &ans) {
 }
 
 /** Checks to see if a given vertex is inside, outside or within the test
- * plane. If the point is far away from the test plane, the routine immediately
- * returns whether it is inside or outside. If the routine is close the the
- * plane and within the specified tolerance, then the special check_marginal()
- * routine is called.
+ * plane, as in m_test(). In addition, if the vertex is inside the plane but
+ * within the larger tolerance big_tol of it, the vertex is added to the extra
+ * search stack, so that it can be checked later for possible non-convexities.
  * \param[in] n the vertex to test.
  * \param[out] ans the result of the scalar product used in evaluating the
  *                 location of the point.
- * \return -1 if the point is inside the plane, 1 if the point is outside the
- *         plane, or 0 if the point is within the plane. */
+ * \return 0 if the point is inside the plane, 2 if the point is outside the
+ *         plane, or 1 if the point is within the tolerance of the plane. */
 inline unsigned int voronoicell_base_3d::m_testx(int n,double &ans) {
     int r=m_test(n,ans);
     if(r==0&&ans>-big_tol&&ed[n][nu[n]<<1]!=-1) {
@@ -1947,9 +2001,12 @@ inline void voronoicell_base_3d::normals_search(std::vector<double> &v,int i,int
                 wz=uy*vx-ux*vy;
                 wmag=wx*wx+wy*wy+wz*wz;
 
-                // Test to see if this vector product of the
-                // two edges is above the tolerance
-                if(wmag>tol) {
+                // Test to see if this vector product of the two edges is
+                // above the tolerance. Since wmag is the squared length of
+                // the first edge multiplied by the squared distance of the
+                // second edge from the line of the first, it is compared
+                // with tol multiplied by the first edge's squared length.
+                if(wmag>tol*(ux*ux+uy*uy+uz*uz)) {
 
                     // Construct the normal vector and print it
                     wmag=1/sqrt(wmag);
@@ -2032,6 +2089,30 @@ void voronoicell_base_3d::output_vertices(FILE *fp) {
     if(p>0) {
         fprintf(fp,"(%g,%g,%g)",*pts*0.5,pts[1]*0.5,pts[2]*0.5);
         for(double *ptsp=pts+3;ptsp<pts+3*p;ptsp+=3) fprintf(fp," (%g,%g,%g)",*ptsp*0.5,ptsp[1]*0.5,ptsp[2]*0.5);
+    }
+}
+
+/** Outputs the vertex vectors using the local coordinate system, with a given
+ * precision.
+ * \param[in] pr the precision.
+ * \param[out] fp the file handle to write to. */
+void voronoicell_base_3d::output_vertices(int pr,FILE *fp) {
+    if(p>0) {
+        fprintf(fp,"(%.*g,%.*g,%.*g)",pr,*pts*0.5,pr,pts[1]*0.5,pr,pts[2]*0.5);
+        for(double *ptsp=pts+3;ptsp<pts+3*p;ptsp+=3) fprintf(fp," (%.*g,%.*g,%.*g)",pr,*ptsp*0.5,pr,ptsp[1]*0.5,pr,ptsp[2]*0.5);
+    }
+}
+
+/** Outputs the vertex vectors using the global coordinate system, with a
+ * given precision.
+ * \param[in] pr the precision.
+ * \param[in] (x,y,z) the position vector of the particle in the global
+ *                    coordinate system.
+ * \param[out] fp the file handle to write to. */
+void voronoicell_base_3d::output_vertices(int pr,double x,double y,double z,FILE *fp) {
+    if(p>0) {
+        fprintf(fp,"(%.*g,%.*g,%.*g)",pr,x+*pts*0.5,pr,y+pts[1]*0.5,pr,z+pts[2]*0.5);
+        for(double *ptsp=pts+3;ptsp<pts+3*p;ptsp+=3) fprintf(fp," (%.*g,%.*g,%.*g)",pr,x+*ptsp*0.5,pr,y+ptsp[1]*0.5,pr,z+ptsp[2]*0.5);
     }
 }
 
@@ -2181,10 +2262,11 @@ bool voronoicell_base_3d::plane_intersects(double x,double y,double z,double rsq
     return true;
 }
 
-/** This routine tests to see if a cell intersects a plane. It first tests a
- * random sample of approximately sqrt(p)/4 points. If any of those are
- * intersect, then it immediately returns true. Otherwise, it takes the closest
- * point and passes that to plane_intersect_track() routine.
+/** This routine tests to see if a cell intersects a plane. It first tests the
+ * first sqrt(p)/2 vertices, approximately. If any of those are outside the
+ * plane, it immediately returns true. Otherwise, it takes the vertex that is
+ * furthest along the plane's normal vector and passes it to the
+ * plane_intersects_track() routine.
  * \param[in] (x,y,z) the normal vector to the plane.
  * \param[in] rsq the distance along this vector of the plane.
  * \return False if the plane does not intersect the plane, true if it does. */
@@ -2366,7 +2448,7 @@ bool voronoicell_base_3d::p_i_search(double x,double y,double z,double l,int &lp
     // The point lp is marginal, so it will be necessary to do the flood-fill
     // search. Mark the point lp and the point up, and search any remaining
     // neighbors of the point lp.
-    int *stackp=ds+1;
+    stackp=ds+1;
     flip(lp);
     flip(up);
     *ds=up;
@@ -2431,7 +2513,7 @@ int voronoicell_base_3d::number_of_edges() {
 /** Outputs a custom string of information about the Voronoi cell. The string
  * of information follows a similar style as the C printf command, and detailed
  * information about its format is available at
- * http://math.lbl.gov/voro++/doc/custom.html.
+ * https://math.lbl.gov/voro++/doc/custom.html.
  * \param[in] format the custom string to print.
  * \param[in] i the ID of the particle associated with this Voronoi cell.
  * \param[in] (x,y,z) the position of the particle associated with this Voronoi
@@ -2680,7 +2762,7 @@ void voronoicell_base_3d::print_edges() {
         printf("%d %d  ",i,nu[i]);
         for(j=0;j<nu[i];j++) printf(" %d",ed[i][j]);
         printf("  ");
-        while(j<(nu[i]<<1)) printf(" %d",ed[i][j]);
+        while(j<(nu[i]<<1)) printf(" %d",ed[i][j++]);
         printf("   %d",ed[i][j]);
         print_edges_neighbors(i);
         printf("  %g %g %g %p",pts[3*i],pts[3*i+1],pts[3*i+2],(void*) ed[i]);

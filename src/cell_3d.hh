@@ -26,7 +26,7 @@ namespace voro {
  * and it can output the cell in several formats.
  *
  * This class is not intended for direct use, but forms the base of the
- * voronoicell and voronoicell_neighbor classes, which extend it based on
+ * voronoicell_3d and voronoicell_neighbor_3d classes, which extend it based on
  * whether neighboring particle ID information needs to be tracked. */
 class voronoicell_base_3d {
     public:
@@ -91,8 +91,11 @@ class voronoicell_base_3d {
          */
         const double tol_cu;
         /** A tolerance (specified as a squared length) used to determine when
-         * the cell cannot possibly intersect a cutting plane. */
-        const double big_tol;
+         * the cell cannot possibly intersect a cutting plane. It can be
+         * increased for cells that may be non-convex, such as those cut by
+         * the walls in the l_shape example, so that the plane cutting
+         * routine searches more widely for intersections. */
+        double big_tol;
         voronoicell_base_3d(double len_sq);
         ~voronoicell_base_3d();
         void init_base(double xmin,double xmax,double ymin,double ymax,double zmin,double zmax);
@@ -144,10 +147,17 @@ class voronoicell_base_3d {
         void output_vertex_orders(FILE *fp=stdout);
         void vertices(std::vector<double> &v);
         void output_vertices(FILE *fp=stdout);
-        void output_vertices(int pr,FILE *fp=stdout) {};
+        void output_vertices(int pr,FILE *fp=stdout);
         void vertices(double x,double y,double z,std::vector<double> &v);
         void output_vertices(double x,double y,double z,FILE *fp=stdout);
-        void output_vertices(int pr,double x,double y,double z,FILE *fp=stdout) {};
+        void output_vertices(int pr,double x,double y,double z,FILE *fp=stdout);
+        void solid_angles(std::vector<double> &v);
+        /** Outputs the solid angles of the faces, as seen from the particle.
+         * \param[in] fp the file handle to write to. */
+        inline void output_solid_angles(FILE *fp=stdout) {
+            std::vector<double> v;solid_angles(v);
+            voro_print_vector(v,fp);
+        }
         void face_areas(std::vector<double> &v);
         /** Outputs the areas of the faces.
          * \param[in] fp the file handle to write to. */
@@ -182,7 +192,7 @@ class voronoicell_base_3d {
             voro_print_vector(v,fp);
         }
         void normals(std::vector<double> &v);
-        /** Outputs a list of the perimeters of each face.
+        /** Outputs a list of the outward unit normal vectors of each face.
          * \param[in] fp the file handle to write to. */
         inline void output_normals(FILE *fp=stdout) {
             std::vector<double> v;normals(v);
@@ -316,7 +326,6 @@ class voronoicell_base_3d {
         inline unsigned int m_test(int n,double &ans);
         inline unsigned int m_testx(int n,double &ans);
         inline void flip(int tp) {ed[tp][nu[tp]<<1]=-1-ed[tp][nu[tp]<<1];}
-        int check_marginal(int n,double &ans);
         friend class voronoicell_3d;
         friend class voronoicell_neighbor_3d;
 };
