@@ -1564,7 +1564,7 @@ static double triangle_solid_angle(const double *a,const double *b,const double 
 /** Calculates the solid angle that each face of the Voronoi cell subtends at
  * the particle position. Each face is divided into triangles that share one
  * vertex. If the particle is at a vertex of a face, then that face is given a
- * solid angle of zero. This routine was contributed by P. M. Larsen.
+ * solid angle of zero.
  * \param[out] v the vector to store the results in. */
 void voronoicell_base_3d::solid_angles(std::vector<double> &v) {
     double solid_angle;
