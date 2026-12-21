@@ -1,34 +1,28 @@
-.TH VORO++ 1 "August 4 2022"
-.UC 4
+.TH VORO++ 1 "December 18, 2026"
 .SH NAME
-voro++ \- a 3D Voronoi cell library
+voro++ \- a Voronoi cell library
 .SH SYNOPSIS
 .B voro++
-[options] <x_min> <x_max> <y_min> <y_max> <z_min> <z_max> <input_file> [<output_file>]
-.br
+[options] <x_min> <x_max> <y_min> <y_max> <z_min> <z_max>
+<input_file> [<output_file>]
 .SH DESCRIPTION
-.PP
 Voro++ is a software library for computing the Voronoi tessellation in two and
 three dimensions. A distinguishing feature of the Voro++ library is that it
 carries out cell-based calculations, computing the Voronoi cell for each
 particle individually, rather than computing the Voronoi tessellation as a
 global network of vertices and edges. It is particularly well-suited for
 applications that rely on cell-based statistics, where features of Voronoi
-cells (
-.I e.g.
-volume, centroid, number of faces) can be used to analyze a system of
-particles.
-
+cells (\fIe.g.\fP volume, centroid, number of faces) can be used to analyze a
+system of particles.
 .PP
-Voro++ is written in C++ and can be built as a static library that can be
-linked to. This man page describes a command-line utility that is provided with
-the library, which can be used to access most of the library's functionality
-for three-dimensional computations. The utility imports text files of particle
-positions, computes the Voronoi cells for them, and then saves text files
-containing various types of information about the Voronoi cells.
-
+Voro++ is written in C++ and can be built as a static or shared library that
+can be linked to. This man page describes a command-line utility that is
+provided with the library, which can be used to access most of the library's
+functionality for three-dimensional computations. The utility imports text
+files of particle positions, computes the Voronoi cells for them, and then
+saves text files containing various types of information about the Voronoi
+cells.
 .SH FILE INPUT AND OUTPUT
-.PP
 The input file should have entries on separate lines with the following
 format:
 .PP
@@ -41,34 +35,38 @@ geometry are ignored. The program then computes Voronoi cells for all the
 particles, and generates an output file that has the following entries:
 .PP
 .RS
-<Numerical ID label> <x coordinate> <y coordinate> <z coordinate> <Voronoi cell volume>
+<Numerical ID label> <x coordinate> <y coordinate> <z coordinate>
+<Voronoi cell volume>
 .RE
 .PP
-If no output filename is specified, then the output will be saved to the input
-filename but with a ".vor" suffix. Using "-" for any filename will read/write
-from standard input/output.
-
+If the \-r option is used, then the input file has an extra column for the
+particle radii, and the radii are added to the end of each line of the output
+file.
+.PP
+If no output filename is specified, then the output will be saved to a file
+whose name is the input filename with a ".vor" suffix added. Using "\-" for any
+filename will read/write from standard input/output, although only one output
+can be written to standard output. If the input is read from standard input,
+then the default output filenames begin with "stdin", so that for example the
+output is saved to "stdin.vor".
 .PP
 To compute different statistics about the Voronoi cells, the \-c option can be
 used to specify a custom output string. By default, the command assumes
 non-periodic boundary conditions, although this can be modified with the \-p
 option described below. If periodicity is enabled, then particles will be
 re-mapped into the primary domain when the file is imported.
-
 .PP
 Under normal operation, the output file should have exactly the same number
-of lines in as the input file. However, if particles lie outside the container
+of lines as the input file. However, if particles lie outside the container
 geometry, they will be omitted by the program, and will not appear in the
 output file. In certain cases, a Voronoi cell for a valid particle may be
-completely deleted (
-.I e.g.
-by a wall cut) and it will also not appear in
-the output file. By default, the particles in the output file may be ordered
-differently to those in the input file, although the original ordering can be
-preserved with the \-o option described below.
-
+completely deleted (\fIe.g.\fP by a wall cut) and it will also not appear in
+the output file. By default, the particles in the output file are ordered
+according to the internal computational grid, and may be ordered differently
+to those in the input file, although the original ordering can be preserved
+with the \-o option described below. In either case, the output files are the
+same for any number of threads.
 .SH INTERNAL COMPUTATIONAL GRID
-.PP
 To perform the computation, the code divides the computational box into a grid
 of equally-sized rectangular blocks. Particles are internally sorted into this
 grid for computational efficiency, with maximum performance usually being
@@ -78,41 +76,40 @@ three directions. In general the code is not too sensitive to the block size,
 and reasonable performance is achieved over a large range of values.
 .PP
 By default, the code estimates the grid size to use by counting the number
-of particles in the input file and choosing the number of blocks to aim for a
-3 to 8 particles per block. However, is also possible to manually configure the
-grid size using the \-l and \-n options.
-
+of particles in the input file and choosing the number of blocks so that there
+are about 5.6 particles per block on average. However, it is also possible to
+manually configure the grid size using the \-l and \-n options.
 .SH OPTIONS
 The utility accepts the following basic options:
-
-.B
-.IP "\-c <string>"
+.TP
+.B \-c <string>
 This option allows the format of the output file to be customized to hold a
 variety of statistics about the computed Voronoi cells. The specified string
 can contain regular characters, plus control sequences beginning with
 percentage signs that are expanded to contain different Voronoi cell
 statistics. See below for a full custom output reference.
-.B
-.IP "\-g"
+.TP
+.B \-g
 If this option is specified, then an additional output file is generated with
 the ".gnu" extension, which contains a description of all the cells in a format
 that can be viewed using gnuplot using the
 .I splot
 command. Caution: For large input files, the gnuplot output file will be
 extremely large, so this option is best used on smaller systems.
-.IP "\-G <gfile>"
-This option also switches on the Gnuplot output like the "-g" option, but the
-output is instead saved to the filename "gfile".
-.B
-.IP "\-h or \-\-help"
+.TP
+.B \-G <gfile>
+This option also switches on the Gnuplot output like the \-g option, but the
+output is instead saved to the filename <gfile>.
+.TP
+.B \-h or \-\-help
 This option prints out a summary of the command syntax and the available
 options.
-.B
-.IP "\-hc"
+.TP
+.B \-hc
 This option prints out all the available control sequences for the customized
 output.
-.B
-.IP "-l <len>"
+.TP
+.B \-l <len>
 Manually specify a typical length scale between particles, with which to
 configure the internal grid size. For example, if the particles represent
 densely-packed hard spheres of diameter d, then d would be an appropriate value
@@ -120,105 +117,103 @@ to use. The length scale can be used to estimate the optimal grid size. Using
 this option will result in a small performance boost, since the internal grid
 can be set up immediately, and it is not necessary to temporarily store the
 input file contents while estimating the grid size.
-.B
-.IP "-m <mem>"
+.TP
+.B \-m <mem>
 Manually specify the initial number of particles that can be stored in each
 block. By default a value of 8 is used. For any block where this limit is
 reached, the code will dynamically allocate more memory as necessary, so
 usually it is not necessary to alter this.
-.B
-.IP "-n <nx> <ny> <nz>"
+.TP
+.B \-n <nx> <ny> <nz>
 Manually specify the internal computational grid to have nx, ny, and nz blocks
 in the x, y, and z directions respectively, giving nx*ny*nz blocks in total.
 Manually specifying the size will result in a small performance boost, since
 the internal grid can be set up immediately, and it is not necessary to
 temporarily store the input file contents while estimating the size.
-.B
-.IP "\-o"
+.TP
+.B \-o
 Ensure that particles in the output file are in the same order as those in the
 input file. This may result in a very small increase in memory usage and
 execution time, and is turned off by default.
-.B
-.B
-.IP "\-p"
+.TP
+.B \-p
 Make the container periodic in all three coordinate directions.
-.B
-.IP "\-px"
+.TP
+.B \-px
 Make container periodic in the x direction.
-.B
-.IP "\-py"
+.TP
+.B \-py
 Make container periodic in the y direction.
-.B
-.IP "\-pz"
+.TP
+.B \-pz
 Make container periodic in the z direction.
-.B
-.IP "\-r"
+.TP
+.B \-r
 Carry out a Voronoi tessellation for a polydisperse particle arrangement using
 the radical Voronoi tessellation. For this case, an extra column is required in
 the input file, that contains the particle radii. The radii are also included
 in the output file.
-.B
-.IP "\-t <num>"
+.TP
+.B \-t <num>
 If Voro++ has been compiled with multithreading support using OpenMP, then this
-option performs the computation using <num> threads. By default only a single
-thread is used. For multithreaded computations, the lines in the output file
-may be reordered between different executions of the program.
-.IP "\-v"
+option computes the Voronoi cells using <num> threads. By default only a single
+thread is used. The number of threads cannot be larger than the maximum number
+that OpenMP allows, which can be set with the OMP_NUM_THREADS environment
+variable. The output files are the same for any number of threads. This
+option is not available if Voro++ has been compiled without OpenMP.
+.TP
+.B \-v
 Verbose output. After the computation is completed, some statistics are printed
 about the container geometry, the internal computational grid, the number of
 particles imported, the number Voronoi cells computed, and the volume of the
 computed Voronoi cells.
-.B
-.IP "\-\-version"
+.TP
+.B \-\-version
 Print version information.
-.B
-.IP "\-y"
-Save the particles in POV-Ray format to "filename_p.pov" and the Voronoi cells
-in POV-Ray format to "filename_v.pov". For large input files, the POV-Ray
-Voronoi cell file will be extremely large, so this option is best used on
-smaller systems.
-.B
-.IP "\-yp <pfile>"
+.TP
+.B \-y
+Save the particles in POV-Ray format to "<input_file>_p.pov" and the Voronoi
+cells in POV-Ray format to "<input_file>_v.pov". For large input files, the
+POV-Ray Voronoi cell file will be extremely large, so this option is best used
+on smaller systems.
+.TP
+.B \-yp <pfile>
 Save the particles in POV-Ray format to <pfile>.
-.B
-.IP "\-yv"
+.TP
+.B \-yv <vfile>
 Save the Voronoi cells in POV-Ray format to <vfile>.
-
 .SH OPTIONS FOR WALLS
 In addition, a number of options can be used to specify wall objects. Walls
 are implemented by applying extra plane cuts during the cell construction
 process. At present, four wall types are supported:
-
-.B
-.IP "\-wb <x1> <x2> <x3> <x4> <x5> <x6>"
+.TP
+.B \-wb <x1> <x2> <x3> <x4> <x5> <x6>
 Add six plane wall objects to make a box containing the space x1<x<x2, x3<y<x4,
 and x5<z<x6. This can be useful for embedding a smaller box within a larger
 container, in cases when the influence of particles outside the smaller box
 still need to be considered. This option is shorthand to avoid using the \-wp
 option six times.
-.B
-.IP "\-wc <x1> <x2> <x3> <x4> <x5> <x6> <x7>"
+.TP
+.B \-wc <x1> <x2> <x3> <x4> <x5> <x6> <x7>
 Add a cylindrical wall object, where (x1,x2,x3) is a point on the cylinder
 axis, (x4,x5,x6) is a vector along the cylinder axis, and x7 is the cylinder
 radius.
-.B
-.IP "\-wo <x1> <x2> <x3> <x4> <x5> <x6> <x7>"
+.TP
+.B \-wo <x1> <x2> <x3> <x4> <x5> <x6> <x7>
 Add a conical wall object, with apex at (x1,x2,x3), axis along (x4,x5,x6), and
 half angle x7 (specified in radians).
-.B
-.IP "\-ws <x1> <x2> <x3> <x4>"
+.TP
+.B \-ws <x1> <x2> <x3> <x4>
 Add a spherical wall object, centered on (x1,x2,x3), with radius x4.
-.B
-.IP "\-wp <x1> <x2> <x3> <x4>"
+.TP
+.B \-wp <x1> <x2> <x3> <x4>
 Add a plane wall object, with normal (x1,x2,x3), and displacement x4.
-
+.PP
 Each wall is accounted for using a single approximating plane; several of the
 examples on the library website discuss this in more detail. If neighbor
 information is requested via the custom output string, then the walls are
-numbered sequentially, starting at -7 and decreasing.
-
+numbered sequentially, starting at \-7 and decreasing.
 .SH CUSTOM OUTPUT COMMANDS
-.PP
 The output files created by Voro++ can be fully customized to contain a variety
 of different statistics about the computed Voronoi cells. This is done by
 specifying a format string that contains text plus additional control sequences
@@ -226,140 +221,143 @@ that begin with percentage signs. The output file contains a line for each
 particle, where the control sequences are expanded to different statistics.
 Several examples on the library website describe the customized output in
 more detail.
-
 .PP
 Particle-related entries:
-
-.B
-.IP "%i"
-The particle ID number.	
-.B
-.IP "%x"
+.TP
+.B %i
+The particle ID number.
+.TP
+.B %x
 The x coordinate of the particle.
-.B
-.IP "%y"
+.TP
+.B %y
 The y coordinate of the particle.
-.B
-.IP "%z"
+.TP
+.B %z
 The z coordinate of the particle.
-.B
-.IP "%q"
+.TP
+.B %q
 The position vector of the particle, short for "%x %y %z".
-.B
-.IP "%r"
-The radius of the particle (only printed if the polydisperse information is
-available).
-
+.TP
+.B %r
+The radius of the particle. If the \-r option is not used, then this is 0.5.
 .PP
 Vertex-related entries:
-
-.B
-.IP "%w"
+.TP
+.B %w
 The number of vertices in the Voronoi cell.
-.B
-.IP "%p"
+.TP
+.B %p
 A list of the vertices of the Voronoi cell in the format (x,y,z), relative to
 the particle center.
-.B
-.IP "%P"
+.TP
+.B %P
 A list of the vertices of the Voronoi cell in the format (x,y,z), relative to
 the global coordinate system.
-.B
-.IP "%o"
+.TP
+.B %o
 A list of the orders of each vertex.
-.B
-.IP "%m"
+.TP
+.B %m
 The maximum radius squared of a vertex position, relative to the particle
 center.
-
 .PP
 Edge-related entries:
-
-.B
-.IP "%g"
+.TP
+.B %g
 The number of edges of the Voronoi cell.
-.B
-.IP "%E"
+.TP
+.B %E
 The total edge distance.
-.B
-.IP "%e"
+.TP
+.B %e
 A list of perimeters of each face.
-
 .PP
 Face-related entries:
-
-.B
-.IP "%s"
+.TP
+.B %s
 The number of faces of the Voronoi cell.
-.B
-.IP "%F"
+.TP
+.B %F
 The total surface area of the Voronoi cell.
-.B
-.IP "%A"
+.TP
+.B %A
 A frequency table of the orders of the faces.
-.B
-.IP "%a"
+.TP
+.B %a
 A list of the orders of the faces, showing how many edges make up each face.
-.B
-.IP "%f"
+.TP
+.B %f
 A list of areas of each face.
-.B
-.IP "%t"
+.TP
+.B %t
 A list of bracketed sequences of vertices that make up each face.
-.B
-.IP "%l"
+.TP
+.B %l
 A list of normal vectors for each face.
-.B
-.IP "%n"
+.TP
+.B %n
 A list of the neighboring particle or wall IDs corresponding to each face. The
 list can contain negative numbers. For the non-periodic case these correspond
 to when the particles have faces created by the edges of the computational
-region. The numbers -1 to -6 correspond to the minimum x, maximum x, minimum y,
-maximum y, minimum z, and maximum z walls respectively. For periodic boundary
-conditions, negative numbers correspond to the cases when a face of the Voronoi
-cell is created by the periodic image of the current particle.
-
+region. The numbers \-1 to \-6 correspond to the minimum x, maximum x, minimum
+y, maximum y, minimum z, and maximum z walls respectively. In a periodic
+direction, a face may be created by a periodic image of another particle, or
+by a periodic image of the particle itself, and it is then labeled with that
+particle's ID.
+.IP
 In general, the neighbor information will be symmetric, so that if particle A
 reports particle B as a neighbor, then particle B will report particle A as a
 neighbor. However, since Voro++ computes each Voronoi cell individually, it
 does not provide an explicit guarantee that the neighbor information will
 always be symmetric. Suppose there is a very small Voronoi face connecting A to
-B - it may be the case that due to roundoff error, the Voronoi cell computed
+B \- it may be the case that due to roundoff error, the Voronoi cell computed
 for particle A has a face connecting it to B, but the cell computed for
 particle B does not have a face connecting it to A. If the user requires
 perfectly symmetric neighbor information, this can be achieved by scanning the
 output for any one-sided connections, and either deleting them or adding in the
 reverse connections. The face areas output from "%f" can also be used to remove
 connections between particles that only have a very small face between them.
-
 .PP
 Volume-related entries:
-.B
-.IP "%v"
+.TP
+.B %v
 The volume of the Voronoi cell.
-.B
-.IP "%c"
+.TP
+.B %c
 The centroid of the Voronoi cell, relative to the particle center.
-.B
-.IP "%C"
+.TP
+.B %C
 The centroid of the Voronoi cell, in the global coordinate system.
-
 .PP
 Using a blank output string switches off all output. Each output string for
 floating point numbers can be modified to begin with "%.prec" to output the
-numbers to <prec> digits of precision (
-.I e.g.
-"%.12x").
-
+numbers to <prec> digits of precision (\fIe.g.\fP "%.12x").
+.SH EXAMPLES
+The following command computes the Voronoi cells for the particles in the file
+"pack", in the box \-5<x<5, \-5<y<5, 0<z<10, and saves the ID, position, and
+Voronoi cell volume of each particle to the file "pack.vor":
+.PP
+.RS
+voro++ \-5 5 \-5 5 0 10 pack
+.RE
+.PP
+The following command uses four threads to compute the Voronoi cells for the
+particles in the file "pack", in a unit cube that is periodic in all three
+directions. For each particle, it saves the ID, position, volume, and a list of
+neighbors to the file "pack.vor", in the same order as the input file:
+.PP
+.RS
+voro++ \-t 4 \-o \-p \-c "%i %q %v %n" 0 1 0 1 0 1 pack
+.RE
 .SH AUTHOR
 Voro++ is written and maintained by Chris H. Rycroft, a professor in
 the Department of Mathematics at the University of Wisconsin-Madison and a
-visiting faculty scientist in the Computational Research Division, Lawrence
-Berkeley National Laboratory. Additional code is written by members of the
-Rycroft Group. Feedback about the code is welcome; please email
-chr@alum.mit.edu.
+visiting faculty scientist at Lawrence Berkeley National Laboratory.
+Additional code is written by members of the Rycroft Group. Feedback about the
+code is welcome; please email chr@alum.mit.edu.
 .SH BUGS
 Contact Chris H. Rycroft (chr@alum.mit.edu) to report problems with the code.
 .SH SEE ALSO
-See the library website http://math.lbl.gov/voro++/ for complete documentation
-and examples.
+See the library website https://math.lbl.gov/voro++/ for complete
+documentation and examples.

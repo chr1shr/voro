@@ -4,7 +4,11 @@
 /** \file cmd_line.cc
  * \brief Source code for the command-line utility. */
 
+#include <cfloat>
+#include <climits>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 
 #include "voro++.hh"
 using namespace voro;
@@ -25,7 +29,7 @@ const int max_regions=1<<28;
 
 // This message gets displayed if the user requests the help flag
 void help_message() {
-    puts("Voro++ version 1.0.0, by Chris H. Rycroft and the Rycroft Group\n\n"
+    puts("Voro++ version " VOROPP_VERSION ", by Chris H. Rycroft and the Rycroft Group\n\n"
          "Syntax: voro++ [options] <x_min> <x_max> <y_min>\n"
          "               <y_max> <z_min> <z_max> <input_file> [<output_file>]\n\n"
          "By default, the utility reads in the input file of particle IDs and positions,\n"
@@ -51,7 +55,7 @@ void help_message() {
          " -pz         : Make container periodic in the z direction\n"
          " -r          : Assume the input file has an extra coordinate for radii\n"
 #ifdef _OPENMP
-         " -t <num>    : Use <num> threads for the computation [default: 1]\n"
+         " -t <num>    : Use <num> threads for the computation (default 1)\n"
 #endif
          " -v          : Verbose output\n"
          " --version   : Print version information\n"
@@ -66,7 +70,7 @@ void help_message() {
          " -wp [4]     : Add a plane wall object, with normal (x1,x2,x3),\n"
          "               and displacement x4\n"
          " -y          : Save POV-Ray particles to \"<input_file>_p.pov\" and POV-Ray\n"
-         "               Voronoi cells to \"<input_file>_v.pov>\"\n"
+         "               Voronoi cells to \"<input_file>_v.pov\"\n"
          " -yp <pfile> : Save only POV-Ray particles to <pfile>\n"
          " -yv <vfile> : Save only POV-Ray Voronoi cells to <vfile>\n");
 }
@@ -78,7 +82,7 @@ void custom_output_message() {
          "file to contain a variety of statistics about each computed Voronoi cell. The\n"
          "string is similar to the standard C printf() function, made up of text with\n"
          "additional control sequences that begin with percentage signs that are expanded\n"
-         "to different statistics. See http://math.lbl.gov/voro++/doc/custom.html for more\n"
+         "to different statistics. See https://math.lbl.gov/voro++/doc/custom.html for more\n"
          "information.\n"
          "\nParticle-related:\n"
          "  %i The particle ID number\n"
@@ -86,7 +90,7 @@ void custom_output_message() {
          "  %y The y coordinate of the particle\n"
          "  %z The z coordinate of the particle\n"
          "  %q The position vector of the particle, short for \"%x %y %z\"\n"
-         "  %r The radius of the particle (only printed if -p enabled)\n"
+         "  %r The radius of the particle (0.5 unless the -r option is used)\n"
          "\nVertex-related:\n"
          "  %w The number of vertices in the Voronoi cell\n"
          "  %p A list of the vertices of the Voronoi cell in the format (x,y,z),\n"
@@ -120,7 +124,7 @@ void custom_output_message() {
 
 // Ths message is displayed if the user requests version information
 void version_message() {
-    puts("Voro++ version 1.0.0 (September 20th 2021)");
+    puts("Voro++ version " VOROPP_VERSION);
 }
 
 // Prints an error message. This is called when the program is unable to make
@@ -134,31 +138,60 @@ inline bool se(const char* f1,const char* f2) {
     return strcmp(f1,f2)==0;
 }
 
-// Opens an extra output file
-FILE* open_extra(char *buffer,char **argv,wall_list_3d &wl,int f_output,const char *ext,const char* base_fn,bool &stdout_used) {
-    if(f_output>=0) {
-
-        // If no specific filename was given then assemble the default one
-        if(f_output==0) {
-            sprintf(buffer,"%s%s",base_fn,ext);
-            return safe_fopen(buffer,"w");
-        }
-
-        // If the "-" filename was given, then use standard output. Since only
-        // one output type can use standard output, check to make sure that
-        // standard output isn't already in use.
-        if(se(argv[f_output],"-")) {
-           if(stdout_used) {
-               delete [] buffer;
-               wl.deallocate();
-               fputs("voro++: Standard output specified for more than one output file\n",stderr);
-               exit(VOROPP_CMD_LINE_ERROR);
-           }
-           stdout_used=true;
-           return stdout;
-        }
+// Reads a floating point number from a command-line argument. The program
+// exits with an error if the argument is not a finite number, or if it has
+// extra characters after the number.
+double read_double(char **argv,int k,wall_list_3d &wl) {
+    char *e;
+    double v=strtod(argv[k],&e);
+    if(e==argv[k]||*e!='\0'||!(v>=-DBL_MAX&&v<=DBL_MAX)) {
+        fprintf(stderr,"voro++: Can't read \"%s\" as a finite number\n",argv[k]);
+        wl.deallocate();
+        exit(VOROPP_CMD_LINE_ERROR);
     }
-    return NULL;
+    return v;
+}
+
+// Reads an integer from a command-line argument. The program exits with an
+// error if the argument is not an integer that fits in the int type, or if it
+// has extra characters after the number.
+int read_int(char **argv,int k,wall_list_3d &wl) {
+    char *e;
+    long v=strtol(argv[k],&e,10);
+    if(e==argv[k]||*e!='\0'||v<INT_MIN||v>INT_MAX) {
+        fprintf(stderr,"voro++: Can't read \"%s\" as an integer\n",argv[k]);
+        wl.deallocate();
+        exit(VOROPP_CMD_LINE_ERROR);
+    }
+    return int(v);
+}
+
+// Opens an extra output file
+FILE* open_extra(char **argv,wall_list_3d &wl,int f_output,const char *ext,const char* base_fn,bool &stdout_used) {
+    if(f_output<0) return NULL;
+
+    // If no specific filename was given then assemble the default one
+    if(f_output==0) {
+        std::string fn(base_fn);
+        fn+=ext;
+        return safe_fopen(fn.c_str(),"w");
+    }
+
+    // If the "-" filename was given, then use standard output. Since only one
+    // output type can use standard output, check to make sure that standard
+    // output isn't already in use.
+    if(se(argv[f_output],"-")) {
+       if(stdout_used) {
+           wl.deallocate();
+           fputs("voro++: Standard output specified for more than one output file\n",stderr);
+           exit(VOROPP_CMD_LINE_ERROR);
+       }
+       stdout_used=true;
+       return stdout;
+    }
+
+    // Otherwise, open the file with the given name
+    return safe_fopen(argv[f_output],"w");
 }
 
 // Closes a file if it's a valid file handle
@@ -184,28 +217,29 @@ inline void cell_output(v_class &c,i_class &cli,const int ps,double** conp,int *
 }
 
 // Carries out the Voronoi computation and outputs the results to the requested
-// files
-template<class c_class,class v_class>
-void cmd_line_output(c_class &con,v_class &c,const char* format,FILE* out_file,FILE* gnu_file,FILE* povp_file,FILE* povv_file,bool verbose,double &vol,int &vcc,int &tp) {
-    container_base_3d::iterator cli;
-    double **conp=con.p;int **conid=con.id;
-    for(cli=con.begin();cli<con.end();cli++) if(con.compute_cell(c,cli)) {
-        cell_output(c,cli,con.ps,conp,conid,format,out_file,gnu_file,povp_file,povv_file);
-        if(verbose) {vol+=c.volume();vcc++;}
+// files. The cells are computed in parallel using nt threads, but they are
+// written out in the order of the iterator, so the output files are the same
+// for any number of threads.
+// \param[in] (beg,end) the range of particles to consider.
+// \param[in] c a Voronoi cell, used to set the type of the per-thread cells.
+template<class c_class,class v_class,class i_class>
+void cmd_line_output(c_class &con,i_class beg,i_class end,v_class &c,int nt,const char* format,FILE* out_file,FILE* gnu_file,FILE* povp_file,FILE* povv_file,bool verbose,double &vol,int &vcc,int &tp) {
+    double **conp=con.p,tvol=0;int **conid=con.id,tvcc=0;
+#pragma omp parallel num_threads(nt) reduction(+:tvol,tvcc)
+    {
+        v_class tc(con);
+        i_class cli;
+#pragma omp for ordered schedule(dynamic)
+        for(cli=beg;cli<end;cli++) {
+            bool computed=con.compute_cell(tc,cli);
+#pragma omp ordered
+            if(computed) {
+                cell_output(tc,cli,con.ps,conp,conid,format,out_file,gnu_file,povp_file,povv_file);
+                if(verbose) {tvol+=tc.volume();tvcc++;}
+            }
+        }
     }
-    if(verbose) tp=con.total_particles();
-}
-
-// Carries out the Voronoi computation and outputs the results to the requested
-// files, for the case when a particle order has been computed
-template<class c_class,class v_class>
-void cmd_line_output(particle_order vo,c_class &con,v_class &c,const char* format,FILE* out_file,FILE* gnu_file,FILE* povp_file,FILE* povv_file,bool verbose,double &vol,int &vcc,int &tp) {
-    container_base_3d::iterator_order cli;
-    double **conp=con.p;int **conid=con.id;
-    for(cli=con.begin(vo);cli<con.end(vo);cli++) if(con.compute_cell(c,cli)) {
-        cell_output(c,cli,con.ps,conp,conid,format,out_file,gnu_file,povp_file,povv_file);
-        if(verbose) {vol+=c.volume();vcc++;}
-    }
+    vol+=tvol;vcc+=tvcc;
     if(verbose) tp=con.total_particles();
 }
 
@@ -274,8 +308,11 @@ int main(int argc,char **argv) {
                 return VOROPP_CMD_LINE_ERROR;
             }
             bm=length_scale;
-            i++;ls=atof(argv[i]);
-        } else if(se(argv[i],"-m")) init_mem=atoi(argv[++i]);
+            ls=read_double(argv,++i,wl);
+        } else if(se(argv[i],"-m")) {
+            if(i>=argc-8) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
+            init_mem=read_int(argv,++i,wl);
+        }
         else if(se(argv[i],"-n")) {
             if(i>=argc-10) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
             if(bm!=none) {
@@ -284,11 +321,11 @@ int main(int argc,char **argv) {
                 return VOROPP_CMD_LINE_ERROR;
             }
             bm=specified;
-            nx=atoi(argv[++i]);
-            ny=atoi(argv[++i]);
-            nz=atoi(argv[++i]);
+            nx=read_int(argv,++i,wl);
+            ny=read_int(argv,++i,wl);
+            nz=read_int(argv,++i,wl);
             if(nx<=0||ny<=0||nz<=0) {
-                fputs("voro++: Computational grid specified with -n must be greater than one\n"
+                fputs("voro++: Computational grid specified with -n must be at least one\n"
                       "in each direction\n",stderr);
                 wl.deallocate();
                 return VOROPP_CMD_LINE_ERROR;
@@ -302,10 +339,10 @@ int main(int argc,char **argv) {
 #ifdef _OPENMP
         else if(se(argv[i],"-t")) {
             if(i>=argc-8) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
-            num_thread=atoi(argv[++i]);
+            num_thread=read_int(argv,++i,wl);
             int max_thread=omp_get_max_threads();
             if(num_thread<1) {
-                fputs("voro++: The number of threads must greater than zero\n",stderr);
+                fputs("voro++: The number of threads must be greater than zero\n",stderr);
                 wl.deallocate();
                 return VOROPP_CMD_LINE_ERROR;
             } else if(num_thread>max_thread) {
@@ -323,9 +360,9 @@ int main(int argc,char **argv) {
             return 0;
         } else if(se(argv[i],"-wb")) {
             if(i>=argc-13) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
-            double w0=atof(argv[++i]),w1=atof(argv[++i]),
-                   w2=atof(argv[++i]),w3=atof(argv[++i]),
-                   w4=atof(argv[++i]),w5=atof(argv[++i]);
+            double w0=read_double(argv,++i,wl),w1=read_double(argv,++i,wl),
+                   w2=read_double(argv,++i,wl),w3=read_double(argv,++i,wl),
+                   w4=read_double(argv,++i,wl),w5=read_double(argv,++i,wl);
             wl.add_wall(new wall_plane(-1,0,0,-w0,j--));
             wl.add_wall(new wall_plane(1,0,0,w1,j--));
             wl.add_wall(new wall_plane(0,-1,0,-w2,j--));
@@ -334,28 +371,27 @@ int main(int argc,char **argv) {
             wl.add_wall(new wall_plane(0,0,1,w5,j--));
         } else if(se(argv[i],"-ws")) {
             if(i>=argc-11) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
-            i++;
-            double w0=atof(argv[++i]),w1=atof(argv[++i]),
-                   w2=atof(argv[++i]),w3=atof(argv[++i]);
+            double w0=read_double(argv,++i,wl),w1=read_double(argv,++i,wl),
+                   w2=read_double(argv,++i,wl),w3=read_double(argv,++i,wl);
             wl.add_wall(new wall_sphere(w0,w1,w2,w3,j--));
         } else if(se(argv[i],"-wp")) {
             if(i>=argc-11) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
-            double w0=atof(argv[++i]),w1=atof(argv[++i]),
-                   w2=atof(argv[++i]),w3=atof(argv[++i]);
+            double w0=read_double(argv,++i,wl),w1=read_double(argv,++i,wl),
+                   w2=read_double(argv,++i,wl),w3=read_double(argv,++i,wl);
             wl.add_wall(new wall_plane(w0,w1,w2,w3,j--));
         } else if(se(argv[i],"-wc")) {
             if(i>=argc-14) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
-            double w0=atof(argv[++i]),w1=atof(argv[++i]),
-                   w2=atof(argv[++i]),w3=atof(argv[++i]),
-                   w4=atof(argv[++i]),w5=atof(argv[++i]),
-                   w6=atof(argv[++i]);
+            double w0=read_double(argv,++i,wl),w1=read_double(argv,++i,wl),
+                   w2=read_double(argv,++i,wl),w3=read_double(argv,++i,wl),
+                   w4=read_double(argv,++i,wl),w5=read_double(argv,++i,wl),
+                   w6=read_double(argv,++i,wl);
             wl.add_wall(new wall_cylinder(w0,w1,w2,w3,w4,w5,w6,j--));
         } else if(se(argv[i],"-wo")) {
             if(i>=argc-14) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
-            double w0=atof(argv[++i]),w1=atof(argv[++i]),
-                   w2=atof(argv[++i]),w3=atof(argv[++i]),
-                   w4=atof(argv[++i]),w5=atof(argv[++i]),
-                   w6=atof(argv[++i]);
+            double w0=read_double(argv,++i,wl),w1=read_double(argv,++i,wl),
+                   w2=read_double(argv,++i,wl),w3=read_double(argv,++i,wl),
+                   w4=read_double(argv,++i,wl),w5=read_double(argv,++i,wl),
+                   w6=read_double(argv,++i,wl);
             wl.add_wall(new wall_cone(w0,w1,w2,w3,w4,w5,w6,j--));
         } else if(se(argv[i],"-y")) {
             if(povp_output==-1) povp_output=0;
@@ -385,34 +421,35 @@ int main(int argc,char **argv) {
         i++;
     }
 
-    // Check the memory guess is positive
-    if(init_mem<=0) {
-        fputs("voro++: The memory allocation must be positive\n",stderr);
+    // Check the memory guess is positive, and not so large that the memory
+    // allocation for a block could overflow
+    if(init_mem<=0||init_mem>max_particle_memory) {
+        fprintf(stderr,"voro++: The memory allocation must be between 1 and %d\n",max_particle_memory);
         wl.deallocate();
         return VOROPP_CMD_LINE_ERROR;
     }
 
     // Read in the dimensions of the test box, and estimate the number of boxes
     // to divide the region up into
-    double ax=atof(argv[i]),bx=atof(argv[i+1]),
-           ay=atof(argv[i+2]),by=atof(argv[i+3]),
-           az=atof(argv[i+4]),bz=atof(argv[i+5]),
+    double ax=read_double(argv,i,wl),bx=read_double(argv,i+1,wl),
+           ay=read_double(argv,i+2,wl),by=read_double(argv,i+3,wl),
+           az=read_double(argv,i+4,wl),bz=read_double(argv,i+5,wl),
            lx=bx-ax,ly=by-ay,lz=bz-az;
 
     // Check that for each coordinate, the minimum value is smaller than the
     // maximum value
-    if(bx<ax) {
-        fputs("voro++: Minimum x coordinate exceeds maximum x coordinate\n",stderr);
+    if(!(bx>ax)) {
+        fputs("voro++: Minimum x coordinate must be less than maximum x coordinate\n",stderr);
         wl.deallocate();
         return VOROPP_CMD_LINE_ERROR;
     }
-    if(by<ay) {
-        fputs("voro++: Minimum y coordinate exceeds maximum y coordinate\n",stderr);
+    if(!(by>ay)) {
+        fputs("voro++: Minimum y coordinate must be less than maximum y coordinate\n",stderr);
         wl.deallocate();
         return VOROPP_CMD_LINE_ERROR;
     }
-    if(bz<az) {
-        fputs("voro++: Minimum z coordinate exceeds maximum z coordinate\n",stderr);
+    if(!(bz>az)) {
+        fputs("voro++: Minimum z coordinate must be less than maximum z coordinate\n",stderr);
         wl.deallocate();
         return VOROPP_CMD_LINE_ERROR;
     }
@@ -437,6 +474,7 @@ int main(int argc,char **argv) {
     }
 
     // Calculate the number of blocks to use in the computation
+    double nxf,nyf,nzf;
     if(bm==none) {
 
         // If no information has been given, then read all the particles into
@@ -451,8 +489,8 @@ int main(int argc,char **argv) {
             plist3->guess_optimal(lx,ly,lz,nx,ny,nz);
         }
         if(in_file!=stdin) fclose(in_file);
+        nxf=nx;nyf=ny;nzf=nz;
     } else {
-        double nxf,nyf,nzf;
         if(bm==length_scale) {
 
             // Check that the length scale is positive and reasonably large
@@ -470,28 +508,27 @@ int main(int argc,char **argv) {
             nxf=lx*ls+1;
             nyf=ly*ls+1;
             nzf=lz*ls+1;
-
-            nx=int(nxf);ny=int(nyf);nz=int(nzf);
         } else {
             nxf=nx;nyf=ny;nzf=nz;
         }
-
-        // Compute the number regions based on the length scale provided. If
-        // the total number exceeds a cutoff then bail out, to prevent making a
-        // massive memory allocation. Do this test using floating point
-        // numbers, since huge integers could potentially wrap around to
-        // negative values.
-        if(nxf*nyf*nzf>max_regions) {
-            fprintf(stderr,"voro++: Number of computational blocks exceeds the maximum allowed of %d.\n"
-                           "Either increase the particle length scale, or recompile with an increased\n"
-                           "maximum.\n",max_regions);
-            wl.deallocate();
-            return VOROPP_MEMORY_ERROR;
-        }
     }
 
+    // If the total number of blocks exceeds a cutoff then bail out, to prevent
+    // making a massive memory allocation. Do this test using floating point
+    // numbers, since huge integers could potentially wrap around to negative
+    // values.
+    if(nxf*nyf*nzf>max_regions) {
+        fprintf(stderr,"voro++: Number of computational blocks exceeds the maximum allowed of %d.\n"
+                       "Either increase the particle length scale, or recompile with an increased\n"
+                       "maximum.\n",max_regions);
+        if(plist3!=NULL) delete plist3;
+        if(plist4!=NULL) delete plist4;
+        wl.deallocate();
+        return VOROPP_MEMORY_ERROR;
+    }
+    nx=int(nxf);ny=int(nyf);nz=int(nzf);
+
     // Open the main output file
-    char *buffer=new char[flen+10];
     if(custom_output!=0&&se(argv[custom_output],"")) out_file=NULL;
     else {
         if(i+7<argc) {
@@ -499,16 +536,16 @@ int main(int argc,char **argv) {
                 out_file=stdout;stdout_used=true;
             } else out_file=safe_fopen(argv[i+7],"w");
         } else {
-            sprintf(buffer,"%s.vor",base_fn);
-            out_file=safe_fopen(buffer,"w");
+            std::string fn(base_fn);
+            fn+=".vor";
+            out_file=safe_fopen(fn.c_str(),"w");
         }
     }
 
     // Open extra files for output
-    FILE *gnu_file=open_extra(buffer,argv,wl,gnuplot_output,".gnu",base_fn,stdout_used),
-         *povp_file=open_extra(buffer,argv,wl,povp_output,"_p.pov",base_fn,stdout_used),
-         *povv_file=open_extra(buffer,argv,wl,povv_output,"_v.pov",base_fn,stdout_used);
-    delete [] buffer;
+    FILE *gnu_file=open_extra(argv,wl,gnuplot_output,".gnu",base_fn,stdout_used),
+         *povp_file=open_extra(argv,wl,povp_output,"_p.pov",base_fn,stdout_used),
+         *povv_file=open_extra(argv,wl,povv_output,"_v.pov",base_fn,stdout_used);
 
     // Set up the output string
     const char *c_str=custom_output!=0?argv[custom_output]:(polydisperse?"%i %q %v %r":"%i %q %v");
@@ -531,10 +568,10 @@ int main(int argc,char **argv) {
             }
             if(neigh) {
                 voronoicell_neighbor_3d c(con);
-                cmd_line_output(vo,con,c,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
+                cmd_line_output(con,con.begin(vo),con.end(vo),c,num_thread,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
             } else {
                 voronoicell_3d c(con);
-                cmd_line_output(vo,con,c,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
+                cmd_line_output(con,con.begin(vo),con.end(vo),c,num_thread,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
             }
         } else {
             if(bm==none) {
@@ -545,10 +582,10 @@ int main(int argc,char **argv) {
             }
             if(neigh) {
                 voronoicell_neighbor_3d c(con);
-                cmd_line_output(con,c,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
+                cmd_line_output(con,con.begin(),con.end(),c,num_thread,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
             } else {
                 voronoicell_3d c(con);
-                cmd_line_output(con,c,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
+                cmd_line_output(con,con.begin(),con.end(),c,num_thread,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
             }
         }
     } else {
@@ -565,10 +602,10 @@ int main(int argc,char **argv) {
             }
             if(neigh) {
                 voronoicell_neighbor_3d c(con);
-                cmd_line_output(vo,con,c,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
+                cmd_line_output(con,con.begin(vo),con.end(vo),c,num_thread,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
             } else {
                 voronoicell_3d c(con);
-                cmd_line_output(vo,con,c,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
+                cmd_line_output(con,con.begin(vo),con.end(vo),c,num_thread,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
             }
         } else {
             if(bm==none) {
@@ -579,10 +616,10 @@ int main(int argc,char **argv) {
             }
             if(neigh) {
                 voronoicell_neighbor_3d c(con);
-                cmd_line_output(con,c,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
+                cmd_line_output(con,con.begin(),con.end(),c,num_thread,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
             } else {
                 voronoicell_3d c(con);
-                cmd_line_output(con,c,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
+                cmd_line_output(con,con.begin(),con.end(),c,num_thread,c_str,out_file,gnu_file,povp_file,povv_file,verbose,vol,vcc,tp);
             }
         }
     }
