@@ -6,6 +6,109 @@ Version 1.0 (...)
   loops over the particles to be multithreaded with a single "#pragma omp".
   The code can still be compiled for single-threaded calculations without
   any multithreading support.
+* This version includes all of the changes in version 0.4.7
+* Improved the command-line utility to provide more flexibility with input
+  and output filenames
+* Extended the custom output routines to allow for variable precision
+* Made the tolerances in the Voronoi cell classes be set relative to the
+  container size
+* Merged the 2D prototype library into the main library. Used "_2d" and "_3d"
+  suffixes on class names to differentiate between two-dimensional and
+  three-dimensional routines
+* Particles placed exactly on the upper wall of a non-periodic container (for
+  example x = b_x) are now accepted and placed in the last block, so that the
+  container is the closed interval [a,b]. Previously they were silently
+  dropped.
+* Cleaned up comments
+* Updated Doxyfile to 1.9.3
+* Renamed container_periodic and container_periodic_poly to
+  container_triclinic and container_triclinic_poly, and pre_container to
+  particle_list3 and particle_list4 (with particle_list2 for 2D). The default
+  output file of the command-line utility is now <input>.vor.
+* Added second_moment() routines to the 2D and 3D cell classes
+* Added a regression test suite, which is run with "make check" or with
+  CMake's ctest
+* Reworked the build. GNU Make creates config.mk from the template if it is
+  missing, detects whether the compiler supports OpenMP, honors DESTDIR, and
+  installs the headers in include/voro++, the man page in share/man, and a
+  pkg-config file. The CMake build can make shared libraries, and installs a
+  package configuration file so that other projects can use
+  find_package(VORO) and link to VORO::voro++.
+* Added the VOROPP_VERSION macros to config.hh
+* Fatal errors can throw a voro_error exception instead of exiting the
+  program, if the library is compiled with -DVOROPP_EXCEPTIONS
+* The command-line utility's -t option now computes cells in parallel, and
+  the output is the same for any number of threads. Fixed the -ws option,
+  which skipped an argument; fixed -G, -yp, and -yv with a filename, which
+  wrote nothing; fixed a crash with -o; and made the utility check its
+  numerical arguments. Replaced sprintf with safer alternatives throughout.
+* The container routines sum_cell_volumes() and compute_all_cells() use all
+  of the container's threads
+* Removed the deprecated std::iterator base class from the iterators, which
+  caused many warnings with C++17 and later
+* Fixed several memory errors found with AddressSanitizer: out-of-bounds reads
+  in the container iterators; a heap overflow in the plane search routines
+  when a cell has more than 256 vertices on a plane, which could occur in
+  ordinary calculations; a use-after-free in search_for_outside_edge; and an
+  out-of-bounds read when copying cells
+* Fixed an infinite loop in the subset iterators when no particle lies in the
+  region, and made the iterators handle negative offsets
+* Fixed crashes when a container is used without OpenMP, or with fewer threads
+  than requested
+* Non-finite or extremely large particle coordinates are now rejected, rather
+  than causing out-of-bounds memory access in periodic containers. Containers
+  check their block counts, memory size, and thread count.
+* Fixed put() after put_parallel() without reconciliation, add_parallel()
+  using more threads than the container was set up for, and add_parallel() not
+  reconciling the overflow buffer
+* find_voronoi_cell() now accepts points on the upper walls of non-periodic
+  containers, consistent with put()
+* Fixed the particle stride in container_poly_3d::draw_particles_pov
+* Fixed normals() returning zero vectors for small faces, because of an
+  inconsistent tolerance test
+* Made the tolerances of the sphere, cylinder, and cone walls relative to the
+  wall size, so that the walls work at any length scale
+* Fixed a buffer overflow in particle_order with an odd initial size
+* Fixed the Zeo++ network code, which still assumed four values per cell
+  vertex
+* Fixed the find_voro_cell, loops, irregular, and l_shape examples
+* Removed the old development programs in examples/no_release
+* In 2D, vertices(), neighbors(), edge_lengths(), and normals() now all list
+  their entries counter-clockwise around the cell, so that they line up with
+  each other, and the custom output codes %p, %P, %n, %e, and %l follow the
+  same order. Fixed edge_lengths(), which returned twice the true lengths, and
+  normals(), which pointed inward. In a periodic direction, the edges that a
+  cell shares with its own periodic images now carry the particle's ID, as in
+  3D. The 2D container routines such as sum_cell_areas() now use cells with
+  tolerances matched to the container.
+* Fixed the triclinic containers: a data race in put_parallel(), iterators
+  that ran off the end of the block arrays, stale periodic images after
+  adding particles or computing ghost cells, and the unit cell computation
+  for strongly skewed domains. Added pos(), pid(), and total_particles().
+* Added 2D example programs in examples/2d
+* Updated the documentation, README, man page, and example READMEs for this
+  version
+
+Version 0.4.7 (December 19th 2026)
+==================================
+This is a bug-fix release of the 0.4 series, for compatibility with existing
+programs. Version 1.0, with multithreading and two-dimensional support, is
+developed on the dev branch and changes the programming interface.
+
+* Fixed a bug in the c_loop_subset class, which loops over the particles in a
+  sphere or box. In a periodic container, if the sphere or box extended below
+  the lower boundary, or was given one period above the container, the loop
+  could miss particles or read outside the block arrays. Cells computed
+  through the loop near the upper boundary could also be wrong, because
+  compute_cell received block indices outside the container grid. The same
+  fix was made to c_loop_subset_2d in the 2D code. Thanks to GitHub user
+  vvpisarev for reporting this and suggesting the fix (issue #47).
+* Added routines to compute the solid angles of the faces of a Voronoi cell.
+  Thanks to P. M. Larsen for contributing them (pull requests #21 and #22).
+* Fixed the CMake build when Voro++ is used in another project through
+  FetchContent, and made the command-line utility, examples, and Doxygen
+  documentation optional in CMake. Thanks to Chris Byrohl, Leon Brands, and
+  Leopold Talirz for these contributions (pull requests #19, #23, and #25).
 * Fixed typo in random_points.cc example. Thanks to Guo-Jie Gao (Osaka
   University) and Jose Adsuara (Universit of Valencia) for pointing this out.
 * Fixed documentation error in normals routine. Thanks to Jean Farago
@@ -16,14 +119,6 @@ Version 1.0 (...)
   changing config.hh could create a problem.
 * Updated plane cutting routine to handle non-convex cases. This should remove
   some extremely rare errors where cells can accidentally be deleted.
-* Improved the command-line utility to provide more flexibility with input
-  and output filenames
-* Extended the custom output routines to allow for variable precision
-* Made the tolerances in the Voronoi cell classes be set relative to the
-  container size
-* Merged the 2D prototype library into the main library. Used "_2d" and "_3d"
-  suffixes on class names to differentiate between two-dimensional and
-  three-dimensional routines
 * Fixed a typo in the delete_connection routine in cell.cc that could cause
   segmentation faults in extremely rare cases. Thanks to Francesco Biscani (Max
   Planck institute for Astronomy, Heidelberg) for pointing this out.
@@ -33,12 +128,8 @@ Version 1.0 (...)
 * Fixed bug identified by Ivan Chernyshov in the radical Voronoi tesselation,
   due to numerical roundoff errors causing r_mul in rad_option.cc to be
   positive, which caused subsequent bounds checks to give wrong results.
-* Particles placed exactly on the upper wall of a non-periodic container (for
-  example x = b_x) are now accepted and placed in the last block, so that the
-  container is the closed interval [a,b]. Previously they were silently
-  dropped.
 * Cleaned up comments
-* Updated Doxyfile to 1.9.3
+* Updated Doxyfile to 1.8.9.1
 
 Version 0.4.6 (October 17th 2013)
 =================================
