@@ -1,0 +1,61 @@
+Voro++ two-dimensional example codes
+====================================
+These programs demonstrate the two-dimensional classes in Voro++, whose names
+end in "_2d". Each program runs in a second or less, and writes its results in
+text files that can be plotted with Gnuplot. Each program comes with a Gnuplot
+script of the same name that creates a PNG image of the results, for example
+with the commands
+
+./random_points_2d
+gnuplot random_points_2d.gnuplot
+
+The scripts need Gnuplot 5 or later with the pngcairo terminal. Typing
+"make images" runs every program and every script.
+
+In two dimensions, the vertices of a Voronoi cell, the lengths of its edges,
+the outward normal vectors of its edges, and the IDs of its neighbors are all
+listed counter-clockwise around the cell, so that edge k joins vertex k to
+vertex k+1. The last edge joins the last vertex to vertex 0.
+
+1. single_cell_2d.cc introduces the voronoicell_2d class. It makes a single
+cell by cutting a square with 250 lines in random directions, so that the cell
+approximates a circle, and it compares the area and perimeter of the cell to
+those of the circle.
+
+2. random_points_2d.cc introduces the container_2d class, for holding particles
+in a rectangle. It adds 200 particles at random positions in the unit square
+and checks that the areas of the Voronoi cells add up to the area of the
+square.
+
+3. periodic_2d.cc computes the Voronoi tessellation of 400 random particles in
+a square that is periodic in both directions. It loops over the cells using the
+container's iterator, and prints the distribution of the number of sides. In a
+periodic domain, the mean number of sides is exactly six.
+
+4. radical_2d.cc makes a packing of disks with different radii, and compares
+the standard Voronoi tessellation with the radical Voronoi tessellation
+computed by the container_poly_2d class. It uses the vertices and normals of
+each cell to check whether each disk lies inside its cell.
+
+5. circle_2d.cc computes the Voronoi cells of particles inside a circular wall,
+using the wall_circle class. It uses voronoicell_neighbor_2d to count the cells
+that touch the wall.
+
+6. lloyd_2d.cc carries out Lloyd's algorithm in a periodic square, repeatedly
+moving each particle to the centroid of its Voronoi cell. It prints the energy,
+computed from the second moments of the cells, which decreases toward the value
+for a hexagonal arrangement.
+
+7. cell_statistics_2d.cc makes a single cell by cutting a square with the
+perpendicular bisectors of six neighboring particles, and prints many
+statistics about it, including its vertices, edge lengths, normal vectors, and
+neighbors.
+
+8. custom_output_2d.cc demonstrates the print_custom function for five
+particles in the unit square, using several different format strings.
+
+9. parallel_2d.cc computes the Voronoi cells of one million particles in a
+periodic square using several threads with OpenMP. The particles are added in
+parallel with put_parallel, and the cells are computed in parallel using the
+container's iterator. If the library is compiled without OpenMP, the program
+runs on a single thread.

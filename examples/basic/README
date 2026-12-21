@@ -2,18 +2,18 @@ Voro++ basic example codes
 ==========================
 These programs demonstrate some basic usage of the Voro++ library.
 
-1. single_cell.cc introduces the basic voronoicell class. It creates a simple
-cell by cutting it with a number of random planes. It outputs the cell to a file
-called single_cell.gnu, which can be visualized in gnuplot using the following
-commands:
+1. single_cell.cc introduces the basic voronoicell_3d class. It creates a
+simple cell by cutting it with a number of random planes. It outputs the cell
+to a file called single_cell.gnu, which can be visualized in gnuplot using the
+following commands:
 
 set style data lines
 splot 'single_cell.gnu'
 
-2. platonic.cc uses the voronoicell class to make the five Platonic solids,
+2. platonic.cc uses the voronoicell_3d class to make the five Platonic solids,
 which are output to files that can be visualized in gnuplot.
 
-3. random_points.cc introduces the container class, for holding particle
+3. random_points.cc introduces the container_3d class, for holding particle
 positions in a box. After creating a container, it adds a small number of
 random points to the box. It then calculates the sum of the volumes of the
 Voronoi cells, and compares it to the container volume - since the cells should
@@ -42,3 +42,14 @@ import.pov must be used, which includes the output from the program. To render
 an 800x600 image with antialiasing, use the command:
 
 povray +W800 +H600 +A0.01 +Oimport.png import.pov
+
+5. mthread.cc demonstrates how to compute Voronoi cells using several threads
+with OpenMP. It creates a two-dimensional container_2d for a unit square that
+is periodic in both directions, and adds 100,000 random particles to it. The
+final argument to the container's constructor sets the number of threads,
+which is four. The program then computes the Voronoi cells inside an OpenMP
+parallel region, in which each thread has its own voronoicell_2d object, and
+an OpenMP loop over the container's iterator divides the particles between
+the threads. It prints the average perimeter of the Voronoi cells. If the
+library and the example are compiled without OpenMP, the program still works,
+using a single thread.

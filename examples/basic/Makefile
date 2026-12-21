@@ -5,7 +5,7 @@
 include ../../config.mk
 
 # List of executables
-EXECUTABLES=single_cell platonic random_points import mthread convex_test
+EXECUTABLES=single_cell platonic random_points import mthread
 
 # Makefile rules
 all: $(EXECUTABLES)
@@ -25,8 +25,6 @@ import: import.cc
 mthread: mthread.cc
 	$(CXX) $(CFLAGS) $(E_INC) $(E_LIB) -o mthread mthread.cc -lvoro++
 
-convex_test: convex_test.cc
-	$(CXX) $(CFLAGS) $(E_INC) $(E_LIB) -o convex_test convex_test.cc -lvoro++
 
 clean:
 	rm -f $(EXECUTABLES)

@@ -2,7 +2,7 @@
 # By Chris H. Rycroft and the Rycroft Group
 
 # Makefile rules
-all: ex_basic ex_walls ex_custom ex_extra ex_degenerate ex_interface ex_timing
+all: ex_basic ex_walls ex_custom ex_extra ex_degenerate ex_interface ex_timing ex_2d
 
 ex_basic:
 	$(MAKE) -C basic
@@ -25,6 +25,9 @@ ex_interface:
 ex_timing:
 	$(MAKE) -C timing
 
+ex_2d:
+	$(MAKE) -C 2d
+
 clean:
 	$(MAKE) -C basic clean
 	$(MAKE) -C walls clean
@@ -33,5 +36,6 @@ clean:
 	$(MAKE) -C degenerate clean
 	$(MAKE) -C interface clean
 	$(MAKE) -C timing clean
+	$(MAKE) -C 2d clean
 
-.PHONY: all ex_basic ex_walls ex_custom ex_extra ex_degenerate clean
+.PHONY: all ex_basic ex_walls ex_custom ex_extra ex_degenerate ex_interface ex_timing ex_2d clean

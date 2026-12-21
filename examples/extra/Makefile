@@ -25,8 +25,6 @@ irregular: irregular.cc
 l_shape: l_shape.cc
 	$(CXX) $(CFLAGS) $(E_INC) $(E_LIB) -o l_shape l_shape.cc -lvoro++
 
-finite_sys: finite_sys.cc
-	$(CXX) $(CFLAGS) $(E_INC) $(E_LIB) -o finite_sys finite_sys.cc -lvoro++
 
 clean:
 	rm -f $(EXECUTABLES)

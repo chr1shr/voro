@@ -1,21 +1,32 @@
 Customized output examples
 ==========================
 The output of Voro++ can be customized to contain a variety of statistics about
-the Voronoi cells. Voro++ can also calculated the radical Voronoi tessellation
+the Voronoi cells. Voro++ can also calculate the radical Voronoi tessellation
 for polydisperse packings where the cutting plane positions are displaced
 according to the particle radii.
 
-1. cell_statistics.cc constructs a simple Voronoi cell, and then demonstrates
-the large number of routines in the voronoicell class that will compute
-different statistics about the cell.
+1. cell_statistics.cc constructs a simple Voronoi cell, by cutting a cube with
+a single plane, and saves it to simple_cell.gnu. It then demonstrates the large
+number of routines in the voronoicell_3d class that compute different
+statistics about the cell.
 
 2. custom_output.cc loads in a small monodisperse packing in a cube of side
-length six from the file pack_six_cube. It then uses the basic output routine
-print_all() to save the particle positions and Voronoi volumes to the file
-packing.standard. The routine print_all_neighbor() is also demonstrated, saving
-the particle positions, Voronoi volumes and neighbors to the file
-packing.neighbor. Three customized outputs are then created using the
-print_all_custom() routine.
+length six from the file pack_six_cube. It then calls the print_custom()
+routine three times, to save three different customized outputs. The file
+packing.custom1 contains the particle IDs and positions, plus the numbers of
+vertices, edges, and faces of each Voronoi cell, in a format that is easy to
+read. The file packing.custom2 contains a variety of face-based statistics,
+including the neighboring particle for each face. The file packing.custom3
+contains the particle IDs and positions, plus the volume and centroid of each
+Voronoi cell. The program also saves the Voronoi cells in POV-Ray format to
+pack_six_cube_v.pov. After running the program, the Perl script
+custom_output.pl reads packing.custom1, and creates the file
+custom_output_p.pov, in which each particle is given a color according to the
+number of faces of its Voronoi cell. The result can be rendered with POV-Ray
+using the scene file custom_output.pov, with the commands:
+
+perl custom_output.pl
+povray +W800 +H600 +A0.3 +Ocustom_output.png custom_output.pov
 
 3. radical.cc loads in a small monodisperse packing from the file
 pack_six_cube, and saves the Voronoi tessellation to pack_six_cube.gnu. It then
@@ -25,3 +36,7 @@ pack_six_cube_poly.gnu. These can be overlaid in gnuplot using the commands:
 
 set style data lines
 splot 'pack_six_cube.gnu', 'pack_six_cube_poly.gnu'
+
+The program also saves the particles and Voronoi cells of both packings in
+POV-Ray format, which can be rendered using the scene files pack_six_cube.pov
+and pack_six_cube_poly.pov.

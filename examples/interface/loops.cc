@@ -1,4 +1,4 @@
-// Voro++ example code demonstrating the loop classes
+// Voro++ example code demonstrating the iterator classes
 // By Chris H. Rycroft and the Rycroft Group
 
 #include "voro++.hh"
@@ -19,11 +19,11 @@ inline double rnd(double a,double b) {
 int main() {
     int i;
     double x,y,z,r;
-    voronoicell_3d c;
 
     // Create a container as a non-periodic 10 by 10 by 10 box
     container_3d con(-5,5,-5,5,-5,5,26,26,26,false,false,false,8);
     particle_order po;
+    voronoicell_3d c(con);
 
     // Randomly add particles into the container
     for(i=0;i<particles;i++) {
@@ -34,7 +34,7 @@ int main() {
         // If the particle lies within the first torus, store it in the
         // ordering class when adding to the container
         r=sqrt((x-dis)*(x-dis)+y*y);
-        if((r-mjrad)*(r-mjrad)+z*z<mirad) con.put(po,i,x,y,z);
+        if((r-mjrad)*(r-mjrad)+z*z<mirad*mirad) con.put(po,i,x,y,z);
         else con.put(i,x,y,z);
     }
 
@@ -56,7 +56,7 @@ int main() {
     fclose(f1);
     fclose(f2);
 
-    // Compute Voronoi cells for the second torus. Here, the subset loop is
+    // Compute Voronoi cells for the second torus. Here, the subset iterator is
     // used to search over the blocks overlapping the torus, and then each
     // particle is individually tested.
     f1=safe_fopen("loops2_m.pov","w");
@@ -64,7 +64,7 @@ int main() {
     subset_info_3d si(con);
     si.setup_box(-dis-trad,-dis+trad,-mirad,mirad,-trad,trad,false);
     container_3d::iterator_subset cis(&si);
-    for(cis=con.begin(si);cis<con.end(si);cis++) if(con.compute_cell(c,cis)) {
+    for(cis=con.begin(si);cis<con.end(si);cis++) {
 
         // Get the position of the current particle under consideration
         con.pos(cis,x,y,z);
@@ -72,7 +72,7 @@ int main() {
         // Test whether this point is within the torus, and if so,
         // compute and save the Voronoi cell
         r=sqrt((x+dis)*(x+dis)+z*z);
-        if((r-mjrad)*(r-mjrad)+y*y<mirad&&con.compute_cell(c,cis)) {
+        if((r-mjrad)*(r-mjrad)+y*y<mirad*mirad&&con.compute_cell(c,cis)) {
             c.draw_pov_mesh(x,y,z,f1);
             c.draw_pov(x,y,z,f2);
         }

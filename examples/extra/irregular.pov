@@ -28,7 +28,7 @@ union{particles translate <-4,0,0>}
 union{particles translate <4,0,0>}
 
 union{
-#include "irregular_v.pov"
+#include "irregular_v2.pov"
 	translate <4,0,0>
 	pigment{rgb <0.7,0.3,0.9>} finish{specular 0.5 ambient 0.42}
 }

@@ -5,7 +5,9 @@ This directory contains miscellaneous extra examples of the code.
 box_cut.cc - this creates a large Voronoi cell, and then cuts the cell by a
 group of points within a small box, to demonstrate space that particles within
 a block can possibly affect. Different topologies are visible depending on
-whether a face, edge, or corner of the box is aligned with the cell.
+whether a face, edge, or corner of the box is aligned with the cell. The cell
+is saved to "box_cut.gnu", and an outline of the box is saved to
+"box_cut.points".
 
 cut_region.cc - this program demonstrates the plane_intersects() routine for
 determining whether a plane has any intersection with a Voronoi cell. The
@@ -17,11 +19,32 @@ splot 'cell.gnu' with lines, 'cell_cut_region.gnu' with dots
 
 superellipsoid.cc - this creates a cell in the shape of a superellipsoid
 (satisfying the equation x^4+y^4+z^4=1) and outputs the results in gnuplot
-format to "superellipsoid.gnu".
+format to "superellipsoid.gnu". It also saves the cell in POV-Ray format to
+"superellipsoid_v.pov" and "superellipsoid_m.pov", which can be rendered using
+the scene file superellipsoid.pov.
 
 irregular.cc - this code makes use of a wall class as a method of handling a
 Voronoi tessellation for an irregular group of particles. Each Voronoi cell is
-initialized to be a dodecahedron surronding the particle, which is then cut.
+initialized to be a dodecahedron surrounding the particle, which is then cut.
 This stops Voronoi cells from extending a long way out to the computational
-boundaries. The output can be visualized using the POV-Ray header file
+boundaries. The program saves the Voronoi cells without the wall class to
+"irregular_v1.pov", and with the wall class to "irregular_v2.pov", and it saves
+the neighbors of each particle in the two cases to "irregular1.nei" and
+"irregular2.nei". The output can be visualized using the POV-Ray header file
 irregular.pov.
+
+l_shape.cc - this code tests the plane cutting routine on a non-convex cell. It
+uses a wall class to initialize each Voronoi cell to the L-shaped region that
+is made by removing the quarter x<0, y>0 from the cube -1<x<1, -1<y<1, -1<z<1.
+The wall class also increases the cell's big_tol tolerance, so that the plane
+cutting routine searches more widely for places where the non-convex cell is
+cut. The program adds twenty random particles to the L-shaped region, and
+prints the sum of the volumes of their Voronoi cells, which should be 6, the
+volume of the region. It saves the initial L-shaped cell to
+"l_shape_init.gnu", and the particles and Voronoi cells to "l_shape_p.gnu" and
+"l_shape_v.gnu". These can be visualized in gnuplot using:
+
+splot 'l_shape_p.gnu' u 2:3:4 with points, 'l_shape_v.gnu' with lines
+
+Voro++ does not support non-convex cells in general, and this example is
+mainly intended as a test.

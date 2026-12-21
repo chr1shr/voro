@@ -69,8 +69,9 @@ int main() {
     for(ci=con.begin();ci<con.end();ci++) if(con.compute_cell(c,ci)) {
 
         // Get the position and ID information for the particle currently being
-        // considered by the loop. Ignore the radius information.
+        // considered by the loop
         con.pos(ci,x,y,z);
+        i=con.pid(ci);
 
         // Save and entry to the .vol file, storing both the computed
         // Voronoi cell volume, and the sampled volume based on the

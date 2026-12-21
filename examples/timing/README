@@ -1,12 +1,28 @@
 Timing examples
 ===============
-These codes and scripts can be used to test the code's performance. The program
-timing_test.cc creates a container with 100000 particles, and then times the
-computation of all the cells in the container, using the dummy function
-compute_all_cells().
+The program timing_test.cc can be used to test the code's performance for
+different sizes of the internal computational grid. It creates a unit cube
+divided into a grid of b by b by b blocks, adds randomly positioned particles
+to it, and then times the computation of all the Voronoi cells using the
+compute_all_cells() routine, which computes the cells without doing anything
+else with them. It repeats this for a range of values of b. The program is run
+with the command
 
-The code will compile and run in the usual way, but it can also be tuned using
-the preprocessor macro NNN to configure the grid size. The perl script
-timing_test.pl will compile and run the program multiple times for NNN in the
-range 10 to 40. For each value of NNN, it carries out three runs, and prints a
-mean and standard deviation of times.
+./timing_test [num] [block_lo] [block_hi] [reps] [prd]
+
+where the arguments are:
+
+num - the number of particles (default 100000)
+block_lo - the lowest value of b to test (default 10)
+block_hi - the highest value of b to test (default 40)
+reps - the number of times to repeat the test for each value of b (default 1)
+prd - set to 1 to make the cube periodic in all three directions, or 0 to make
+      it non-periodic (default 0)
+
+If an argument is missing, then the default value is used. For each value of
+b, the program prints a line containing seven numbers: the value of b; the
+minimum, mean, and standard deviation of the time taken to add the particles;
+and the minimum, mean, and standard deviation of the time taken to compute the
+Voronoi cells. All times are in seconds. They measure the wall-clock time if
+the program is compiled with OpenMP, and the processor time otherwise. The
+computations use a single thread.

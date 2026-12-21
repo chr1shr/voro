@@ -1,11 +1,12 @@
 Voro++ example directory
 ========================
 These directories contain example programs that make use of the Voro++ code,
-and they are divided into six sections:
+and they are divided into eight sections:
 
-basic - this contains several simple scripts that introduce this basic classes
+basic - this contains several simple programs that introduce the basic classes
 and carry out simple operations, such as constructing a single cell, or making
-a Voronoi tessellation for a small number of a random particles in a box.
+a Voronoi tessellation for a small number of random particles in a box. It
+also contains an example of computing Voronoi cells using several threads.
 
 walls - these programs demonstrate the use of wall objects, to calculate the
 Voronoi cells in non-standard geometries.
@@ -15,7 +16,8 @@ to contain a variety of different statistics about the computed Voronoi cells.
 The radical tessellation for a polydisperse packing of particles is also
 demonstrated.
 
-interface - these programs demonstrate features of the library's C++ interface.
+interface - these programs demonstrate features of the library's C++ interface,
+such as the iterators that loop over the particles in a container.
 
 extra - this contains miscellaneous additional applications of the library for
 non-standard usage. It also includes an example of using a wall object to
@@ -25,5 +27,11 @@ degenerate - these codes demonstrate cases when "degenerate" vertices of order
 bigger than 3 are created, when the cutting planes are aligned to existing
 vertices within the numerical tolerance.
 
-timing - these programs and scripts can be used to test the performance of the
-code under different configurations.
+timing - this program can be used to test the performance of the code for
+different sizes of the internal computational grid.
+
+2d - these programs demonstrate the two-dimensional classes.
+
+The examples are compiled by typing "make" in the top-level directory of the
+Voro++ package, or by typing "make" in this directory after the library has
+been compiled.

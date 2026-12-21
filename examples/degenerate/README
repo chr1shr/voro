@@ -12,10 +12,18 @@ perfectly intersecting that vertex, and it recomputes the cell topology
 accordingly, allowing it to have perfect representations of objects such as an
 octahedron. These example codes demonstrate this support:
 
-1. higher_test.cc - this code creates an object by cutting with planes aligned
-in a conical arragement along the positive and negative axes in the x, y, and z
-directions. This results in six very high order vertices, and often many order
-four vertices.
+1. degenerate.cc - this code creates an object by cutting with planes aligned
+in a conical arrangement along the positive and negative axes in the x, y, and
+z directions. This results in six very high order vertices, and often many
+order four vertices. The code checks that the cell's internal data structures
+are consistent, and then saves the cell in gnuplot format to degenerate.gnu,
+and in POV-Ray format to degenerate_v.pov. The POV-Ray output can be rendered
+using the scene file degenerate.pov.
 
-2. higher_test2.cc - this code creates an approximation to a sphere, by cutting
+2. degenerate2.cc - this code creates an approximation to a sphere, by cutting
 with many different planes aligned in locally random conical arrangements.
+Around each of 100 random points on the sphere, it applies 64 planes, creating
+a vertex of very high order. It saves the cell in gnuplot format to
+degenerate2.gnu, and in POV-Ray format to degenerate2_v.pov and
+degenerate2_m.pov. The POV-Ray output can be rendered using the scene file
+degenerate2.pov.

@@ -2,8 +2,9 @@ Wall support
 ============
 The structure of Voro++ makes it easy to handle complicated boundary conditions
 by adding in additional plane cuts due to walls. The code has built-in support
-for plane, cylindrical, and spherical walls, and extra ones can be easily coded
-as derived C++ classes.
+for plane, spherical, cylindrical, and conical walls, using the wall_plane,
+wall_sphere, wall_cylinder, and wall_cone classes, and extra ones can be easily
+coded as derived C++ classes.
 
 1. cylinder.cc - this example creates a cylinder wall object, and imports a
 test packing from "pack_cylinder". It outputs POV-Ray files for particles at
@@ -13,21 +14,30 @@ using the scene file cylinder.pov with the command:
 povray +W600 +H800 +A0.3 +Ocylinder.png cylinder.pov
 
 2. frustum.cc - this example creates a frustum by making use of a cone wall
-object. It fills the frustum with 500 random points, and outputs the
-Voronoi cells in gnuplot format. Due to the conical wall being approximated
-with plane cuts, some inaccuracies can be seen.
+object, together with the top and bottom of the container. It places
+particles on a regular grid of points, keeping those that lie inside the
+frustum, and outputs the particles and Voronoi cells in gnuplot format to
+frustum_p.gnu and frustum_v.gnu, and in POV-Ray format to frustum_p.pov and
+frustum_v.pov. The POV-Ray files can be rendered using the scene file
+frustum.pov. The program also prints the total volume of the Voronoi cells and
+compares it to the exact volume of the frustum. Due to the conical wall being
+approximated with plane cuts, some inaccuracies can be seen.
 
 3. tetrahedron.cc - this example creates a tetrahedron with four planes, and
-randomly inserts particles into it, using the point_inside() function to
+randomly inserts 64 particles into it, using the point_inside() function to
 determine whether the points are within the walls. It outputs the particles to
 tetrahedron_p.gnu, and the Voronoi cells to tetrahedron_v.gnu. These can be
 visualized in gnuplot using:
 
-splot 'tetrahedron_p.gnu' with points, 'tetrahedron_v.gnu' with lines
+splot 'tetrahedron_p.gnu' u 2:3:4 with points, 'tetrahedron_v.gnu' with lines
+
+It also outputs the particles and Voronoi cells in POV-Ray format to
+tetrahedron_p.pov and tetrahedron_v.pov, which can be rendered using the
+scene file tetrahedron.pov.
 
 Currently, the curved walls are made by a single approximating plane cut. This
 provides good results when particles are pressed against the walls, but is
-inaccurate it the particles are sparse. It would be possible to improve this by
+inaccurate if the particles are sparse. It would be possible to improve this by
 approximating the curved surface with a sequence of planes rather than just
 one.
 
@@ -39,9 +49,10 @@ that cross the divisions. Native support for non-convex domains may be added in
 a later version.
 
 4. torus.cc - this example shows how to create a custom wall object, derived
-from the pure virtual "wall" class. A routine is written that can cut a Voronoi
-cell in response to a torus centered on the origin that is aligned with the xy
-plane. The program writes POV-Ray files of the particles and Voronoi cells, and
-these can be rendered using the following command:
+from the pure virtual "wall_3d" class. A routine is written that can cut a
+Voronoi cell in response to a torus centered on the origin that is aligned
+with the xy plane. The program imports a test packing from "pack_torus", and
+writes POV-Ray files of the particles and Voronoi cells. These can be rendered
+using the following command:
 
 povray +W800 +H600 +A0.3 +Otorus.png torus.pov

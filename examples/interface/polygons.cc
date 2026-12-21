@@ -6,7 +6,7 @@
 #include "voro++.hh"
 using namespace voro;
 
-void draw_polygon(FILE *fp,vector<int> &f_vert,vector<double> &v,int j);
+void draw_polygon(FILE *fp,std::vector<int> &f_vert,std::vector<double> &v,int j);
 
 int main() {
     unsigned int i,j;
@@ -74,14 +74,14 @@ int main() {
     con.draw_domain_pov("polygons_d.pov");
 }
 
-void draw_polygon(FILE *fp,vector<int> &f_vert,vector<double> &v,int j) {
+void draw_polygon(FILE *fp,std::vector<int> &f_vert,std::vector<double> &v,int j) {
     static char s[6][128];
     int k,l,n=f_vert[j];
 
     // Create POV-Ray vector strings for each of the vertices
     for(k=0;k<n;k++) {
         l=3*f_vert[j+k+1];
-        sprintf(s[k],"<%g,%g,%g>",v[l],v[l+1],v[l+2]);
+        snprintf(s[k],128,"<%g,%g,%g>",v[l],v[l+1],v[l+2]);
     }
 
     // Draw the interior of the polygon
