@@ -302,12 +302,13 @@ void voronoi_network::add_to_network_internal(v_cell &c,int idn,double x,double 
 
 		// Compute the real position of this vertex, and evaluate its
 		// position along the non-rectangular axes
-		vx=x+cp[4*l]*0.5;vy=y+cp[4*l+1]*0.5;vz=z+cp[4*l+2]*0.5;
+		vx=x+cp[3*l]*0.5;vy=y+cp[3*l+1]*0.5;vz=z+cp[3*l+2]*0.5;
 		gx=vx-vy*(bxy/by)+vz*(bxy*byz-by*bxz)/(by*bz);
 		gy=vy-vz*(byz/bz);
 
-		// Compute the adjusted radius, which will be needed either way
-		crad=0.5*sqrt(cp[4*l]*cp[4*l]+cp[4*l+1]*cp[4*l+1]+cp[4*l+2]*cp[4*l+2])-rad;
+		// Compute the adjusted radius, which will be needed either way. The
+		// cell stores its vertex positions as (x,y,z) triplets, doubled.
+		crad=0.5*sqrt(cp[3*l]*cp[3*l]+cp[3*l+1]*cp[3*l+1]+cp[3*l+2]*cp[3*l+2])-rad;
 
 		// Check to see if a vertex very close to this one already
 		// exists in the network
@@ -406,8 +407,8 @@ void voronoi_network::add_to_network_rectangular_internal(v_cell &c,int idn,doub
 	double vx,vy,vz,crad,*cp(c.pts);
 
 	for(l=0;l<c.p;l++,vmp+=4) {
-		vx=x+cp[4*l]*0.5;vy=y+cp[4*l+1]*0.5;vz=z+cp[4*l+2]*0.5;
-		crad=0.5*sqrt(cp[4*l]*cp[4*l]+cp[4*l+1]*cp[4*l+1]+cp[4*l+2]*cp[4*l+2])-rad;
+		vx=x+cp[3*l]*0.5;vy=y+cp[3*l+1]*0.5;vz=z+cp[3*l+2]*0.5;
+		crad=0.5*sqrt(cp[3*l]*cp[3*l]+cp[3*l+1]*cp[3*l+1]+cp[3*l+2]*cp[3*l+2])-rad;
 		if(safe_search_previous_rect(vx,vy,vz,ijk,q,vmp[1],vmp[2],vmp[3])) {
 			*vmp=idmem[ijk][q];
 
