@@ -1,21 +1,37 @@
-# Voro++, a 3D cell-based Voronoi library
+# Voro++, a cell-based Voronoi library
 # By Chris H. Rycroft and the Rycroft Group
 
-# This a common configuration file that includes definitions used by all
-# the Makefiles.
+# This is a common configuration file that includes definitions used by all
+# the Makefiles. If config.mk does not exist, running "make" in the top-level
+# directory creates it by copying this template. Edit config.mk to change the
+# settings.
 
 # C++ compiler
 CXX=g++
 
-# Flags for the C++ compiler. The "-fopenmp" flag enables OpenMP support.
-CFLAGS+=-Wall -ansi -pedantic -O3 -fopenmp
+# Flag that enables multithreading with OpenMP. By default, the build checks
+# whether the compiler accepts -fopenmp, and builds without multithreading if
+# it doesn't (as with Apple's clang compiler on macOS). To force a setting,
+# set OPENMP explicitly, for example "OPENMP=" to turn multithreading off, or
+# "OPENMP=-Xpreprocessor -fopenmp -lomp" for clang with a separately
+# installed OpenMP library.
+ifndef OPENMP
+OPENMP:=$(shell echo 'int main(){return 0;}' | $(CXX) -fopenmp -x c++ - -o /dev/null >/dev/null 2>&1 && echo -fopenmp)
+endif
+export OPENMP
+
+# Flags for the C++ compiler. Without OpenMP, the warnings about the OpenMP
+# directives being ignored are switched off.
+CFLAGS+=-Wall -ansi -pedantic -O3 $(OPENMP) $(if $(OPENMP),,-Wno-unknown-pragmas)
 
 # Relative include and library paths for compilation of the examples
 E_INC=-I../../src
 E_LIB=-L../../src
 
-# Installation directory
+# Installation directories. DESTDIR can be set to install into a staging
+# directory, as is done when building packages.
 PREFIX?=/usr/local
+MANDIR?=$(PREFIX)/share/man
 
 # Install command
 INSTALL=install

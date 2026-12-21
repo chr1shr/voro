@@ -1,0 +1,11 @@
+prefix=@VORO_PC_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@/voro++
+
+Name: Voro++
+Description: A library for cell-based computations of the Voronoi tessellation in 2D and 3D
+Version: @PROJECT_VERSION@
+URL: https://math.lbl.gov/voro++/
+Cflags: -I${includedir} @VORO_PC_CFLAGS@
+Libs: -L${libdir} -lvoro++ @VORO_PC_LIBS@

@@ -24,9 +24,9 @@ particle_list.o: particle_list.cc config.hh particle_list.hh common.hh \
  worklist_2d.hh v_compute_2d.hh wall.hh cell_3d.hh container_3d.hh \
  v_base_3d.hh worklist_3d.hh v_compute_3d.hh container_tri.hh unitcell.hh
 unitcell.o: unitcell.cc unitcell.hh config.hh cell_3d.hh common.hh
-v_base_2d.o: v_base_2d.cc v_base_2d.hh worklist_2d.hh config.hh \
+v_base_2d.o: v_base_2d.cc v_base_2d.hh worklist_2d.hh config.hh common.hh \
  v_base_wl_2d.cc
-v_base_3d.o: v_base_3d.cc v_base_3d.hh worklist_3d.hh config.hh \
+v_base_3d.o: v_base_3d.cc v_base_3d.hh worklist_3d.hh config.hh common.hh \
  v_base_wl_3d.cc
 v_compute_2d.o: v_compute_2d.cc worklist_2d.hh rad_option.hh \
  v_compute_2d.hh config.hh cell_2d.hh common.hh container_2d.hh \

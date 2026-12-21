@@ -21,7 +21,7 @@ include Makefile.dep
 
 libvoro++.a: $(objs)
 	rm -f libvoro++.a
-	ar rs libvoro++.a $^
+	$(AR) rs libvoro++.a $^
 
 voro++: libvoro++.a cmd_line.cc
 	$(CXX) $(CFLAGS) -L. -o voro++ cmd_line.cc -lvoro++
