@@ -66,9 +66,27 @@ class unitcell {
          * Voronoi cell. */
         double max_uv_z;
     private:
+        /** The x coordinate of the second vector of a triangular basis for
+         * the lattice of periodic images, reduced so that it is at most bx/2
+         * in magnitude. */
+        double sxy;
+        /** The x coordinate of the third vector of the reduced triangular
+         * basis, which is at most bx/2 in magnitude. */
+        double sxz;
+        /** The y coordinate of the third vector of the reduced triangular
+         * basis, which is at most by/2 in magnitude. */
+        double syz;
+        /** The integer coefficients of three short lattice basis vectors,
+         * with respect to the reduced triangular basis. */
+        double rc[9];
         inline void unit_voro_apply(int i,int j,int k);
         bool unit_voro_intersect(int l);
         inline bool unit_voro_test(int i,int j,int k);
+        void reduce_basis();
+        inline void lattice_vector(const double *c,double *v);
+        void cut_reduced(voronoicell_3d &c);
+        void reduced_bounds(double &px,double &py,double &pz);
+        void unit_voro_complete();
 };
 
 }

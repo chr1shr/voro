@@ -27,13 +27,20 @@ namespace voro {
  * domain. The domain is defined by three periodicity vectors (bx,0,0),
  * (bxy,by,0), and (bxz,byz,bz) that represent a parallelepiped. Internally,
  * the class stores particles in the box 0<x<bx, 0<y<by, 0<z<bz, and constructs
- * periodic images of particles that displaced by the three periodicity vectors
- * when they are necessary for the computation. The internal memory structure
- * for this class is significantly different from the container_base class in
- * order to handle the dynamic construction of these periodic images.
+ * periodic images of particles that are displaced by the three periodicity
+ * vectors when they are necessary for the computation. The internal memory
+ * structure for this class is significantly different from the
+ * container_base_3d class in order to handle the dynamic construction of these
+ * periodic images.
+ *
+ * The periodic images are made from the particles in the primary domain the
+ * first time that they are needed, and are then kept for later computations.
+ * If particles are added after some images have been made, then all of the
+ * images are discarded, so that they are made again from the new set of
+ * particles.
  *
  * The class is derived from the unitcell class, which encapsulates information
- * about the domain geometry, and the voro_base class, which encapsulates
+ * about the domain geometry, and the voro_base_3d class, which encapsulates
  * information about the underlying computational grid. */
 class container_triclinic_base : public unitcell,  public voro_base_3d {
     public:
@@ -62,7 +69,7 @@ class container_triclinic_base : public unitcell,  public voro_base_3d {
          * computational box. */
         int **id;
         /** A two-dimensional array holding particle positions. For the derived
-         * container_poly class, this also holds particle radii. */
+         * container_triclinic_poly class, this also holds particle radii. */
         double **p;
         /** This array holds the number of particles within each computational
          * box of the container. */
@@ -81,8 +88,8 @@ class container_triclinic_base : public unitcell,  public voro_base_3d {
         /** The amount of memory in the array structure for each particle. This
          * is set to 3 when the basic class is initialized, so that the array
          * holds (x,y,z) positions. If the container class is initialized as
-         * part of the derived class container_poly, then this is set to 4, to
-         * also hold the particle radii. */
+         * part of the derived class container_triclinic_poly, then this is
+         * set to 4, to also hold the particle radii. */
         const int ps;
         container_triclinic_base(double bx_,double bxy_,double by_,double bxz_,double byz_,double bz_,
                 int nx_,int ny_,int nz_,int init_mem_,int ps_,int nt_);
@@ -165,6 +172,32 @@ class container_triclinic_base : public unitcell,  public voro_base_3d {
         }
         void create_all_images();
         void check_compartmentalized();
+        /** Sums up the total number of particles in the primary domain, not
+         * counting any periodic images.
+         * \return The number of particles. */
+        inline int total_particles() {
+            int tp=0;
+            for(int k=ez;k<wz;k++)
+                for(int *cop=co+nx*(ey+oy*k),*coe=cop+nx*ny;cop<coe;cop++) tp+=*cop;
+            return tp;
+        }
+        /** Gets the position of the particle currently pointed at by an
+         * iterator.
+         * \param[in] cli a reference to the iterator.
+         * \param[out] (x,y,z) the position of the particle. */
+        template<class c_iter_3d>
+        inline void pos(c_iter_3d &cli,double &x,double &y,double &z) {
+            double *pp=p[cli->ijk]+ps*cli->q;
+            x=*pp;y=pp[1];z=pp[2];
+        }
+        /** Returns the ID of the particle currently pointed at by an
+         * iterator.
+         * \param[in] cli a reference to the iterator.
+         * \return The ID of the particle. */
+        template<class c_iter_3d>
+        inline int pid(c_iter_3d &cli) {
+            return id[cli->ijk][cli->q];
+        }
 
         friend class iterator;
         class iterator;
@@ -178,8 +211,10 @@ class container_triclinic_base : public unitcell,  public voro_base_3d {
     protected:
         void add_particle_memory(int i,int m);
         void add_overflow_memory();
-        void put_locate_block(int &ijk,double &x,double &y,double &z);
-        void put_locate_block(int &ijk,double &x,double &y,double &z,int &ai,int &aj,int &ak);
+        bool put_locate_block(int &ijk,double &x,double &y,double &z);
+        bool put_locate_block(int &ijk,double &x,double &y,double &z,int &ai,int &aj,int &ak);
+        bool ghost_locate_block(int &ijk,double &x,double &y,double &z);
+        void reset_images();
         /** Creates particles within an image block by copying them from the
          * primary domain and shifting them. If the given block is aligned with
          * the primary domain in the z-direction, the routine calls the simpler
@@ -205,7 +240,31 @@ class container_triclinic_base : public unitcell,  public voro_base_3d {
         void create_side_image(int di,int dj,int dk);
         void create_vertical_image(int di,int dj,int dk);
         void put_image(int reg,int fijk,int l,double dx,double dy,double dz);
-        inline void remap(int &ai,int &aj,int &ak,int &ci,int &cj,int &ck,double &x,double &y,double &z,int &ijk);
+        /** Records that some periodic images have been made. Several threads
+         * may do this at once, so the write is atomic. */
+        inline void set_images_made() {
+#pragma omp atomic write
+            images_made=true;
+        }
+        inline bool remap(int &ai,int &aj,int &ak,int &ci,int &cj,int &ck,double &x,double &y,double &z,int &ijk);
+        /** Returns the number of the current thread, checking that it is
+         * less than the number of threads that the container was set up
+         * for, so that it can safely be used to look up the per-thread
+         * computation objects.
+         * \return The thread number. */
+        inline int t_num_checked() {
+            const int tn=t_num();
+            if(tn>=nt) voro_fatal_error("Thread number exceeds the number of threads given when the container was created; use change_number_thread to increase it",VOROPP_INTERNAL_ERROR);
+            return tn;
+        }
+        /** Returns the number of threads to use for multithreaded insertion
+         * of particles, which is at least one, and at most the number of
+         * threads that the container was set up for.
+         * \param[in] nt_ the requested number of threads.
+         * \return The number of threads to use. */
+        inline int insert_threads(int nt_) {
+            return nt_<1?1:(nt_>nt?nt:nt_);
+        }
         /** The maximum number of threads that can be used for computation. */
         int nt;
         /** The number of particles in the overflow buffer. */
@@ -218,6 +277,13 @@ class container_triclinic_base : public unitcell,  public voro_base_3d {
         int *ijk_m_id_oflow;
         /** An array of particle positions in the overflow buffer. */
         double *p_oflow;
+        /** Whether any periodic images have been made since the particles in
+         * the primary domain last changed. */
+        bool images_made;
+        /** The block containing a ghost particle while compute_ghost_cell is
+         * running, or -1 otherwise. The ghost is the last particle in that
+         * block, and it is left out when periodic images are made. */
+        int ghost_ijk;
 #ifdef _OPENMP
         omp_lock_t *img_lock;
 #endif
@@ -238,46 +304,28 @@ class container_triclinic : public container_triclinic_base, public radius_mono 
         void clear();
         void put(int i,double x,double y,double z);
         void put(int n,double x,double y,double z,int &ai,int &aj,int &ak);
-        /** Put a particle into the correct region of the container.
-         * \param[in] i the numerical ID of the inserted particle.
-         * \param[in] (x,y,z) the position vector of the inserted particle. */
-        inline void put_parallel(int i,double x,double y,double z) {
-            int ijk;
-            put_locate_block(ijk,x,y,z);
-            put_parallel_internal(i,ijk,x,y,z);
-        }
-        /** Put a particle into the correct region of the container, also
-         * returning the periodic image that it was in.
-         * \param[in] i the numerical ID of the inserted particle.
-         * \param[in] (x,y,z) the position vector of the inserted particle.
-         * \param[out] (ai,aj,ak) the periodic image displacement from the
-         *                        (0,0,0) domain. */
-        inline void put_parallel(int i,double x,double y,double z,int &ai,int &aj,int &ak) {
-            int ijk;
-            put_locate_block(ijk,x,y,z,ai,aj,ak);
-            put_parallel_internal(i,ijk,x,y,z);
-        }
+        void put_parallel(int i,double x,double y,double z);
+        void put_parallel(int i,double x,double y,double z,int &ai,int &aj,int &ak);
         void put(particle_order &vo,int n,double x,double y,double z);
         void put_reconcile_overflow();
         void add_parallel(double *pt_list,int num,int nt_);
         void import(FILE *fp=stdin);
         void import(particle_order &vo,FILE *fp=stdin);
-        /** Imports a list of particles from an open file stream into the
-         * container. Entries of four numbers (Particle ID, x position, y
-         * position, z position) are searched for. If the
-         * file cannot be successfully read, then the routine causes a fatal
-         * error.
+        /** Imports a list of particles from a file into the container.
+         * Entries of four numbers (Particle ID, x position, y position, z
+         * position) are searched for. If the file cannot be successfully
+         * read, then the routine causes a fatal error.
          * \param[in] filename the name of the file to open and read from. */
         inline void import(const char* filename) {
             FILE *fp=safe_fopen(filename,"r");
             import(fp);
             fclose(fp);
         }
-        /** Imports a list of particles from an open file stream into the
-         * container. Entries of four numbers (Particle ID, x position, y
-         * position, z position) are searched for. In addition, the order in
-         * which particles are read is saved into an ordering class. If the
-         * file cannot be successfully read, then the routine causes a fatal
+        /** Imports a list of particles from a file into the container.
+         * Entries of four numbers (Particle ID, x position, y position, z
+         * position) are searched for. In addition, the order in which
+         * particles are read is saved into an ordering class. If the file
+         * cannot be successfully read, then the routine causes a fatal
          * error.
          * \param[in,out] vo the ordering class to use.
          * \param[in] filename the name of the file to open and read from. */
@@ -342,7 +390,7 @@ class container_triclinic : public container_triclinic_base, public radius_mono 
         template<class v_cell>
         inline bool compute_cell(v_cell &c,int ijk,int q) {
             int k=ijk/(nx*oy),ijkt=ijk-(nx*oy)*k,j=ijkt/nx,i=ijkt-j*nx;
-            const int tn=t_num();
+            const int tn=t_num_checked();
             return vc[tn]->compute_cell(c,ijk,q,i,j,k);
         }
         /** Computes the Voronoi cell for a particle currently being referenced
@@ -358,6 +406,14 @@ class container_triclinic : public container_triclinic_base, public radius_mono 
             return compute_cell(c,cli->ijk,cli->q);
         }
         /** Computes the Voronoi cell for a ghost particle at a given location.
+         * The ghost is added to the container temporarily, and it is left out
+         * of any periodic images made during the computation, so that the
+         * container is unchanged afterwards. Leaving it out of the images does
+         * not change its cell, since the unit Voronoi cell that the
+         * computation starts from already accounts for the ghost's own
+         * periodic images. This routine changes the container while it runs,
+         * so it must not be called while other threads are using the
+         * container.
          * \param[out] c a Voronoi cell class in which to store the computed
          *               cell.
          * \param[in] (x,y,z) the location of the ghost particle.
@@ -367,10 +423,12 @@ class container_triclinic : public container_triclinic_base, public radius_mono 
         template<class v_cell>
         inline bool compute_ghost_cell(v_cell &c,double x,double y,double z) {
             int ijk;
-            put_locate_block(ijk,x,y,z);
+            if(!ghost_locate_block(ijk,x,y,z)) return false;
             double *pp=p[ijk]+3*co[ijk]++;
-            *(pp++)=x;*(pp++)=y;*(pp++)=z;
+            *(pp++)=x;*(pp++)=y;*pp=z;
+            ghost_ijk=ijk;
             bool q=compute_cell(c,ijk,co[ijk]-1);
+            ghost_ijk=-1;
             co[ijk]--;
             return q;
         }
@@ -397,49 +455,29 @@ class container_triclinic_poly : public container_triclinic_base, public radius_
         void clear();
         void put(int n,double x,double y,double z,double r);
         void put(int n,double x,double y,double z,double r,int &ai,int &aj,int &ak);
-        /** Put a particle into the correct region of the container.
-         * \param[in] i the numerical ID of the inserted particle.
-         * \param[in] (x,y,z) the position vector of the inserted particle.
-         * \param[in] r the radius of the particle. */
-        inline void put_parallel(int i,double x,double y,double z,double r) {
-            int ijk;
-            put_locate_block(ijk,x,y,z);
-            put_parallel_internal(i,ijk,x,y,z,r);
-        }
-        /** Put a particle into the correct region of the container, also
-         * returning the periodic image that it was in.
-         * \param[in] i the numerical ID of the inserted particle.
-         * \param[in] (x,y,z) the position vector of the inserted particle.
-         * \param[in] r the radius of the particle.
-         * \param[out] (ai,aj,ak) the periodic image displacement from the
-         *                        (0,0,0) domain. */
-        inline void put_parallel(int i,double x,double y,double z,double r,int &ai,int &aj,int &ak) {
-            int ijk;
-            put_locate_block(ijk,x,y,z,ai,aj,ak);
-            put_parallel_internal(i,ijk,x,y,z,r);
-        }
+        void put_parallel(int i,double x,double y,double z,double r);
+        void put_parallel(int i,double x,double y,double z,double r,int &ai,int &aj,int &ak);
         void put(particle_order &vo,int n,double x,double y,double z,double r);
         void put_reconcile_overflow();
         void add_parallel(double *pt_list,int num,int nt_);
         void import(FILE *fp=stdin);
         void import(particle_order &vo,FILE *fp=stdin);
-        /** Imports a list of particles from an open file stream into the
-         * container_poly class. Entries of five numbers (Particle ID, x
-         * position, y position, z position, radius) are searched for. If the
-         * file cannot be successfully read, then the routine causes a fatal
-         * error.
+        /** Imports a list of particles from a file into the container.
+         * Entries of five numbers (Particle ID, x position, y position, z
+         * position, radius) are searched for. If the file cannot be
+         * successfully read, then the routine causes a fatal error.
          * \param[in] filename the name of the file to open and read from. */
         inline void import(const char* filename) {
             FILE *fp=safe_fopen(filename,"r");
             import(fp);
             fclose(fp);
         }
-        /** Imports a list of particles from an open file stream into the
-         * container_poly class. Entries of five numbers (Particle ID, x
-         * position, y position, z position, radius) are searched for. In
-         * addition, the order in which particles are read is saved into an
-         * ordering class. If the file cannot be successfully read, then the
-         * routine causes a fatal error.
+        /** Imports a list of particles from a file into the container.
+         * Entries of five numbers (Particle ID, x position, y position, z
+         * position, radius) are searched for. In addition, the order in which
+         * particles are read is saved into an ordering class. If the file
+         * cannot be successfully read, then the routine causes a fatal
+         * error.
          * \param[in,out] vo the ordering class to use.
          * \param[in] filename the name of the file to open and read from. */
         inline void import(particle_order &vo,const char* filename) {
@@ -502,7 +540,7 @@ class container_triclinic_poly : public container_triclinic_base, public radius_
         template<class v_cell>
         inline bool compute_cell(v_cell &c,int ijk,int q) {
             int k=ijk/(nx*oy),ijkt=ijk-(nx*oy)*k,j=ijkt/nx,i=ijkt-j*nx;
-            const int tn=t_num();
+            const int tn=t_num_checked();
             return vc[tn]->compute_cell(c,ijk,q,i,j,k);
         }
         /** Computes the Voronoi cell for a particle currently being referenced
@@ -518,7 +556,14 @@ class container_triclinic_poly : public container_triclinic_base, public radius_
             return compute_cell(c,cli->ijk,cli->q);
         }
         /** Computes the Voronoi cell for a ghost particle at a given
-         * location.
+         * location. The ghost is added to the container temporarily, and it
+         * is left out of any periodic images made during the computation, so
+         * that the container is unchanged afterwards. Leaving it out of the
+         * images does not change its cell, since the unit Voronoi cell that
+         * the computation starts from already accounts for the ghost's own
+         * periodic images. This routine changes the container while it runs,
+         * so it must not be called while other threads are using the
+         * container.
          * \param[out] c a Voronoi cell class in which to store the computed
          *               cell.
          * \param[in] (x,y,z) the location of the ghost particle.
@@ -529,11 +574,13 @@ class container_triclinic_poly : public container_triclinic_base, public radius_
         template<class v_cell>
         inline bool compute_ghost_cell(v_cell &c,double x,double y,double z,double r) {
             int ijk;
-            put_locate_block(ijk,x,y,z);
+            if(!ghost_locate_block(ijk,x,y,z)) return false;
             double *pp=p[ijk]+4*co[ijk]++,tm=max_radius;
             *(pp++)=x;*(pp++)=y;*(pp++)=z;*pp=r;
             if(r>max_radius) max_radius=r;
+            ghost_ijk=ijk;
             bool q=compute_cell(c,ijk,co[ijk]-1);
+            ghost_ijk=-1;
             co[ijk]--;max_radius=tm;
             return q;
         }

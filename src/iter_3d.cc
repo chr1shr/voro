@@ -6,169 +6,107 @@
 namespace voro {
 
 /** Initializes the iterator, setting it to point at the first particle in the
- * container.
- * \param[in] co_ a pointer to the particle count array. */
+ * container. If the container is empty, then the iterator points
+ * one-past-the-end, defined as (nxyz,0).
+ * \param[in] co_ a pointer to the particle count array.
+ * \param[in] _nxyz the total number of blocks. */
 container_base_3d::iterator::iterator(int* co_,int _nxyz) : co(co_), nxyz(_nxyz) {
-
-    // Find the first empty block. If the container is empty, then return
-    // one-past-the-end, defined as (nxyz,0).
     int ijk=0;
-    while(co[ijk]==0 && ijk<nxyz) ijk++;
+    while(ijk<nxyz&&co[ijk]==0) ijk++;
     ptr.set(ijk,0);
+}
+
+/** Moves a particle position forward by a given number of particles. If this
+ * goes past the last particle, then the position is set to one-past-the-end,
+ * defined as (nxyz,0). The particle count array is never read outside its
+ * bounds.
+ * \param[in,out] (ijk_,q_) the block and the index within the block.
+ * \param[in] n the number of particles to move by, which must not be
+ *              negative. */
+void container_base_3d::iterator::advance(int &ijk_,int &q_,int n) const {
+    q_+=n;
+    while(ijk_<nxyz&&q_>=co[ijk_]) {q_-=co[ijk_];ijk_++;}
+    if(ijk_>=nxyz) {ijk_=nxyz;q_=0;}
+}
+
+/** Moves a particle position backward by a given number of particles. If
+ * this goes before the first particle, then the position is set to
+ * one-before-the-start, defined as (0,-1).
+ * \param[in,out] (ijk_,q_) the block and the index within the block.
+ * \param[in] n the number of particles to move by, which must not be
+ *              negative. */
+void container_base_3d::iterator::retreat(int &ijk_,int &q_,int n) const {
+    q_-=n;
+    while(q_<0&&ijk_>0) {ijk_--;q_+=co[ijk_];}
+    if(q_<0) {ijk_=0;q_=-1;}
 }
 
 /** Increments the iterator by one element. */
 container_base_3d::iterator& container_base_3d::iterator::operator++() {
-    int &q_=ptr.q,&ijk_=ptr.ijk,n=1,diff=q_+n-co[ijk_];
-    if(diff>=0 && ijk_<nxyz){
-        n=n-co[ijk_]+q_;
-        ijk_++;
-        q_=0;
-        diff=n-co[ijk_];
-    }
-    while(diff>=0 && ijk_<nxyz) {diff-=co[++ijk_];}
-    if(ijk_<nxyz){q_=diff+co[ijk_];}
-    else{q_=0;} //no next particle found, return one-past-the-end, defined as (nxyz,0)
+    advance(ptr.ijk,ptr.q,1);
     return *this;
 }
 
 /** Increments the iterator by one element. */
 container_base_3d::iterator container_base_3d::iterator::operator++(int) {
     iterator tmp(*this);
-
-    int &q_=ptr.q,&ijk_=ptr.ijk,n=1,diff=q_+n-co[ijk_];
-    if(diff>=0 && ijk_<nxyz){
-        n=n-co[ijk_]+q_;
-        ijk_++;
-        q_=0;
-        diff=n-co[ijk_];
-    }
-    while(diff>=0 && ijk_<nxyz) {diff-=co[++ijk_];}
-    if(ijk_<nxyz){q_=diff+co[ijk_];}
-    else{q_=0;} //no next particle found, return one-past-the-end, defined as (nxyz,0)
-
+    advance(ptr.ijk,ptr.q,1);
     return tmp;
 }
 
 /** Decrements the iterator by one element. */
 container_base_3d::iterator& container_base_3d::iterator::operator--() {
-    int &q_=ptr.q,&ijk_=ptr.ijk,n=1,diff=q_-n;
-    while(diff<0 && ijk_>0) {
-        n=n-q_-1;
-        ijk_--;
-        q_=co[ijk_]-1;
-        diff=q_-n;
-    }
-    if(diff<0){q_=-1;} //if no previous particle found, this returns (0,-1)
-    else{q_=diff;}
+    retreat(ptr.ijk,ptr.q,1);
     return *this;
 }
 
 /** Decrements the iterator by one element. */
 container_base_3d::iterator container_base_3d::iterator::operator--(int) {
     iterator tmp(*this);
-    int &q_=ptr.q,&ijk_=ptr.ijk,n=1,diff=q_-n;
-    while(diff<0 && ijk_>0) {
-        n=n-q_-1;
-        ijk_--;
-        q_=co[ijk_]-1;
-        diff=q_-n;
-    }
-    if(diff<0){q_=-1;} //if no previous particle found, this returns (0,-1)
-    else{q_=diff;}
+    retreat(ptr.ijk,ptr.q,1);
     return tmp;
 }
 
 /** Calculates the number of elements between this iterator and another.
  * \param[in] rhs a reference to another iterator. */
 container_base_3d::iterator::difference_type container_base_3d::iterator::operator-(const iterator& rhs) const {
-    difference_type diff=0;
-    if(ptr.ijk==rhs.ptr.ijk) {
-        diff=ptr.q-rhs.ptr.q;
-    }
-    else{
-        int ijk_small=rhs.ptr.ijk,q_small=rhs.ptr.q,
-            ijk_big=ptr.ijk,q_big=ptr.q;
-        bool negative=false;
-        if(ptr.ijk < rhs.ptr.ijk) {
-            negative=true;
-            ijk_small=ptr.ijk;q_small=ptr.q;
-            ijk_big=rhs.ptr.ijk;q_big=rhs.ptr.q;
-        }
-        for(int ijk_diff=ijk_small+1;ijk_diff<ijk_big; ijk_diff++) {
-            diff+=co[ijk_diff];
-        }
-        diff=diff+q_big+(co[ijk_small]-q_small);
-        if(negative) {diff=-diff;}
-    }
-    return diff;
+    if(ptr.ijk==rhs.ptr.ijk) return ptr.q-rhs.ptr.q;
+    bool negative=ptr.ijk<rhs.ptr.ijk;
+    const c_info &lo=negative?ptr:rhs.ptr,&hi=negative?rhs.ptr:ptr;
+
+    // Count the particles from lo to the end of its block, the particles in
+    // the blocks in between, and the particles in hi's block before hi
+    difference_type diff=co[lo.ijk]-lo.q+hi.q;
+    for(int ijk_=lo.ijk+1;ijk_<hi.ijk;ijk_++) diff+=co[ijk_];
+    return negative?-diff:diff;
 }
 
 /** Increments the iterator.
  * \param[in] incre the number of elements to increment by. */
 container_base_3d::iterator& container_base_3d::iterator::operator+=(const difference_type& incre) {
-
-    int &q_=ptr.q,&ijk_=ptr.ijk,n=incre,diff=q_+n-co[ijk_];
-    if(diff>=0 && ijk_<nxyz){
-        n=n-co[ijk_]+q_;
-        ijk_++;
-        q_=0;
-        diff=n-co[ijk_];
-    }
-    while(diff>=0 && ijk_<nxyz) {diff-=co[++ijk_];}
-    if(ijk_<nxyz){q_=diff+co[ijk_];}
-    else{q_=0;} //no next particle found, return one-past-the-end, defined as (nxyz,0)
-
+    if(incre>=0) advance(ptr.ijk,ptr.q,incre);
+    else retreat(ptr.ijk,ptr.q,-incre);
     return *this;
 }
 
 /** Decrements the iterator.
  * \param[in] decre the number of elements to decrement by. */
 container_base_3d::iterator& container_base_3d::iterator::operator-=(const difference_type& decre) {
-    int &q_=ptr.q,&ijk_=ptr.ijk,n=decre,diff=q_-n;
-    while(diff<0 && ijk_>0) {
-        n=n-q_-1;
-        ijk_--;
-        q_=co[ijk_]-1;
-        diff=q_-n;
-    }
-    if(diff<0){q_=-1;} //if no previous particle found, this returns (0,-1)
-    else{q_=diff;}
+    if(decre>=0) retreat(ptr.ijk,ptr.q,decre);
+    else advance(ptr.ijk,ptr.q,-decre);
     return *this;
 }
 
-/* Dereferences the iterator.
- * \param[in] incre the number of elements to offset by. */
-c_info& container_base_3d::iterator::operator[](const difference_type& incre) const {
-    static c_info ci;
-    if(incre>=0){
-        int q_=ptr.q,ijk_=ptr.ijk,n=incre,diff=q_+n-co[ijk_];
-        if(diff>=0 && ijk_<nxyz){
-            n=n-co[ijk_]+q_;
-            ijk_++;
-            q_=0;
-            diff=n-co[ijk_];
-        }
-        while(diff>=0 && ijk_<nxyz) {diff-=co[++ijk_];}
-        if(ijk_<nxyz){ci.set(ijk_,diff+co[ijk_]);}
-        else{ci.set(ijk_,0);}
-    }
-    else{
-        int q_=ptr.q,ijk_=ptr.ijk,n=-incre,diff=q_-n;
-        while(diff<0 && ijk_>0) {
-            n=n-q_-1;
-            ijk_--;
-            q_=co[ijk_]-1;
-            diff=q_-n;
-        }
-        if(diff<0){ci.set(ijk_,-1);} //if no previous particle found, this returns (0,-1)
-        else{ci.set(ijk_,diff);}
-    }
-
+/** Returns information about the particle a given number of elements away
+ * from this iterator. It is returned by value, so that the function can be
+ * called safely from several threads at once.
+ * \param[in] incre the number of elements to offset by.
+ * \return The block and index of the particle. */
+c_info container_base_3d::iterator::operator[](const difference_type& incre) const {
+    c_info ci(ptr);
+    if(incre>=0) advance(ci.ijk,ci.q,incre);
+    else retreat(ci.ijk,ci.q,-incre);
     return ci;
-    // XXX CHR - I think there is a conceptual issue here with this function.
-    // We are returning a reference to a local copy of ci, which will disappear
-    // once the function finishes.
 }
 
 /** Returns an iterator pointing to the first particle in the container.
@@ -189,15 +127,18 @@ container_base_3d::iterator container_base_3d::end() {
  *                        false then the class will loop over all particles in
  *                        blocks that overlap the given sphere. If it is true,
  *                        the particle will only loop over the particles which
- *                        actually lie within the sphere. */
+ *                        actually lie within the sphere. If the sphere is not
+ *                        given by finite numbers, or is so large or so far
+ *                        away that its block indices would not fit in an
+ *                        int, then the loop covers no particles. */
 void subset_info_3d::setup_sphere(double vx,double vy,double vz,double r,bool bounds_test) {
+    double xlo=(vx-ax-r)*xsp,xhi=(vx-ax+r)*xsp,ylo=(vy-ay-r)*ysp,yhi=(vy-ay+r)*ysp,
+           zlo=(vz-az-r)*zsp,zhi=(vz-az+r)*zsp;
+    if(!range_ok(xlo,xhi)||!range_ok(ylo,yhi)||!range_ok(zlo,zhi)) {setup_empty();return;}
     if(bounds_test) {mode=sphere;v0=vx;v1=vy;v2=vz;v3=r*r;} else mode=no_check;
-    ai=step_int((vx-ax-r)*xsp);
-    bi=step_int((vx-ax+r)*xsp);
-    aj=step_int((vy-ay-r)*ysp);
-    bj=step_int((vy-ay+r)*ysp);
-    ak=step_int((vz-az-r)*zsp);
-    bk=step_int((vz-az+r)*zsp);
+    ai=step_int(xlo);bi=step_int(xhi);
+    aj=step_int(ylo);bj=step_int(yhi);
+    ak=step_int(zlo);bk=step_int(zhi);
     setup_common();
 }
 
@@ -211,13 +152,22 @@ void subset_info_3d::setup_sphere(double vx,double vy,double vz,double r,bool bo
  *                        particle will only loop over the particles which
  *                        actually lie within the box. */
 void subset_info_3d::setup_box(double xmin,double xmax,double ymin,double ymax,double zmin,double zmax,bool bounds_test) {
+    double xlo=(xmin-ax)*xsp,xhi=(xmax-ax)*xsp,ylo=(ymin-ay)*ysp,yhi=(ymax-ay)*ysp,
+           zlo=(zmin-az)*zsp,zhi=(zmax-az)*zsp;
+    if(!range_ok(xlo,xhi)||!range_ok(ylo,yhi)||!range_ok(zlo,zhi)) {setup_empty();return;}
     if(bounds_test) {mode=box;v0=xmin;v1=xmax;v2=ymin;v3=ymax;v4=zmin;v5=zmax;} else mode=no_check;
-    ai=step_int((xmin-ax)*xsp);
-    bi=step_int((xmax-ax)*xsp);
-    aj=step_int((ymin-ay)*ysp);
-    bj=step_int((ymax-ay)*ysp);
-    ak=step_int((zmin-az)*zsp);
-    bk=step_int((zmax-az)*zsp);
+    ai=step_int(xlo);bi=step_int(xhi);
+    aj=step_int(ylo);bj=step_int(yhi);
+    ak=step_int(zlo);bk=step_int(zhi);
+    setup_common();
+}
+
+/** Sets up the class constants for a loop that covers no particles. It scans
+ * the first block with a box test that no particle can pass. This is used
+ * when the region given to setup_sphere or setup_box is invalid. */
+void subset_info_3d::setup_empty() {
+    mode=box;v0=v2=v4=1;v1=v3=v5=0;
+    ai=bi=aj=bj=ak=bk=0;
     setup_common();
 }
 
@@ -363,7 +313,11 @@ container_base_3d::iterator_subset::iterator_subset(subset_info_3d* si_)
             q_++;
             while(q_>=cl_iter->co[ijk_]) {
                 q_=0;
-                next_block();
+
+                // If there are no more blocks to search, then no particle
+                // lies within the region. Set the iterator to point past the
+                // last particle, so that it equals the end() iterator.
+                if(!next_block()) {q_=cl_iter->co[ijk_];return;}
             }
         }
         //ptr.set(ijk_,q_);
@@ -404,156 +358,25 @@ container_base_3d::iterator_subset& container_base_3d::iterator_subset::operator
 
 /** Increments the iterator by one element. */
 container_base_3d::iterator_subset& container_base_3d::iterator_subset::operator++() {
-    int &q_=ptr.q,&ijk_=ptr.ijk,n=1;
-    bool continue_check=true;
-    while(n>0 && continue_check) {
-        q_++;
-        bool continue_check_ijk=true;
-        while(q_>=cl_iter->co[ijk_] && continue_check_ijk) {
-            q_=0;
-            continue_check_ijk=next_block();
-        }
-        if(continue_check_ijk==false){ //Subset grids have all checked, and no next particle found.
-                                       //Now ijk_ is at bijk, we just set q=co[ijk_] to let ptr point to 1-over-the-last P
-            continue_check=false;
-            q_=cl_iter->co[ijk_];
-        }
-        else{  //particles exist in the remaining sebset grids, but need to further check if they are within the shape bound
-            bool continue_check_ijk_2=true;
-            while(cl_iter->mode!=no_check&&out_of_bounds()&&continue_check_ijk_2) {
-                q_++;
-                while(q_>=cl_iter->co[ijk_] && continue_check_ijk_2) {
-                    q_=0;
-                    continue_check_ijk_2=next_block();
-                }
-            }
-            if(continue_check_ijk_2==false){//Subset grids have all checked, and no next particle found. They are all out of shape bound
-                                       //Now ijk_ is at bijk, we just set q=co[ijk_] to let ptr point to 1-over-the-last P
-                continue_check=false;
-                q_=cl_iter->co[ijk_];
-            }
-            else{
-                n--; //have found the next particle, decrement the difference
-            }
-        }
-    }
-    return *this;
+    return *this+=1;
 }
 
 /** Increments the iterator by one element. */
 container_base_3d::iterator_subset container_base_3d::iterator_subset::operator++(int) {
     iterator_subset tmp=*this;
-    int &q_=ptr.q,&ijk_=ptr.ijk,n=1;
-    bool continue_check=true;
-    while(n>0 && continue_check) {
-        q_++;
-        bool continue_check_ijk=true;
-        while(q_>=cl_iter->co[ijk_] && continue_check_ijk) {
-            q_=0;
-            continue_check_ijk=next_block();
-        }
-        if(continue_check_ijk==false){ //Subset grids have all checked, and no next particle found.
-                                       //Now ijk_ is at bijk, we just set q=co[ijk_] to let ptr point to 1-over-the-last P
-            continue_check=false;
-            q_=cl_iter->co[ijk_];
-        }
-        else{  //particles exist in the remaining sebset grids, but need to further check if they are within the shape bound
-            bool continue_check_ijk_2=true;
-            while(cl_iter->mode!=no_check&&out_of_bounds()&&continue_check_ijk_2) {
-                q_++;
-                while(q_>=cl_iter->co[ijk_] && continue_check_ijk_2) {
-                    q_=0;
-                    continue_check_ijk_2=next_block();
-                }
-            }
-            if(continue_check_ijk_2==false){//Subset grids have all checked, and no next particle found. They are all out of shape bound
-                                       //Now ijk_ is at bijk, we just set q=co[ijk_] to let ptr point to 1-over-the-last P
-                continue_check=false;
-                q_=cl_iter->co[ijk_];
-            }
-            else{
-                n--; //have found the next particle, decrement the difference
-            }
-        }
-    }
-    //ptr.set(ijk_,q_);
+    *this+=1;
     return tmp;
 }
 
 /** Decrements the iterator by one element. */
 container_base_3d::iterator_subset& container_base_3d::iterator_subset::operator--() {
-    int &q_=ptr.q,&ijk_=ptr.ijk,n=1;
-    bool continue_check=true;
-    while(n>0 && continue_check) {
-        q_--;
-        bool continue_check_ijk=true;
-        while(q_<0 && continue_check_ijk) {
-            continue_check_ijk=previous_block();
-            q_=cl_iter->co[ijk_]-1;
-        }
-        if(continue_check_ijk==false){ //Subset grids have all checked, and no previous particle found.
-                                       //Now ijk_ is at aijk, q_=-1
-            q_=-1;
-            continue_check=false;
-        }
-        else{ //particles exist in the remaining sebset grids, but need to further check if they are within the shape bound
-            bool continue_check_ijk_2=true;
-            while(cl_iter->mode!=no_check&&out_of_bounds()&&continue_check_ijk_2) {
-                q_--;
-                while(q_<0&&continue_check_ijk_2) {
-                    continue_check_ijk_2=previous_block();
-                    q_=cl_iter->co[ijk_]-1;
-                }
-            }
-            if(continue_check_ijk_2==false){//Subset grids have all checked, and no previous particle found. They are all out of shape bound
-                                       //Now ijk_ is at aijk, q=-1
-                continue_check=false;
-                q_=-1;
-            }
-            else{
-                n--; //have found the previous particle, decrement the difference
-            }
-        }
-    }
-    return *this;
+    return *this-=1;
 }
 
 /** Decrements the iterator by one element. */
 container_base_3d::iterator_subset container_base_3d::iterator_subset::operator--(int) {
     iterator_subset tmp=*this;
-    int &q_=ptr.q,&ijk_=ptr.ijk,n=1;
-    bool continue_check=true;
-    while(n>0 && continue_check) {
-        q_--;
-        bool continue_check_ijk=true;
-        while(q_<0 && continue_check_ijk) {
-            continue_check_ijk=previous_block();
-            q_=cl_iter->co[ijk_]-1;
-        }
-        if(continue_check_ijk==false){ //Subset grids have all checked, and no previous particle found.
-                                       //Now ijk_ is at aijk, q_=-1
-            q_=-1;
-            continue_check=false;
-        }
-        else{ //particles exist in the remaining sebset grids, but need to further check if they are within the shape bound
-            bool continue_check_ijk_2=true;
-            while(cl_iter->mode!=no_check&&out_of_bounds()&&continue_check_ijk_2) {
-                q_--;
-                while(q_<0&&continue_check_ijk_2) {
-                    continue_check_ijk_2=previous_block();
-                    q_=cl_iter->co[ijk_]-1;
-                }
-            }
-            if(continue_check_ijk_2==false){//Subset grids have all checked, and no previous particle found. They are all out of shape bound
-                                       //Now ijk_ is at aijk, q=-1
-                continue_check=false;
-                q_=-1;
-            }
-            else{
-                n--; //have found the previous particle, decrement the difference
-            }
-        }
-    }
+    *this-=1;
     return tmp;
 }
 
@@ -583,8 +406,10 @@ container_base_3d::iterator_subset::difference_type container_base_3d::iterator_
 }
 
 /** Increments the iterator.
- * \param[in] incre the number of elements to increment by. */
+ * \param[in] incre the number of elements to increment by, which may be
+ *                  negative. */
 container_base_3d::iterator_subset& container_base_3d::iterator_subset::operator+=(const difference_type& incre) {
+    if(incre<0) return *this-=-incre;
     int &q_=ptr.q,&ijk_=ptr.ijk,n=incre;
     bool continue_check=true;
     while(n>0 && continue_check) {
@@ -601,7 +426,7 @@ container_base_3d::iterator_subset& container_base_3d::iterator_subset::operator
         }
         else{  //particles exist in the remaining sebset grids, but need to further check if they are within the shape bound
             bool continue_check_ijk_2=true;
-            while(cl_iter->mode!=no_check&&out_of_bounds()&&continue_check_ijk_2) {
+            while(continue_check_ijk_2&&cl_iter->mode!=no_check&&out_of_bounds()) {
                 q_++;
                 while(q_>=cl_iter->co[ijk_] && continue_check_ijk_2) {
                     q_=0;
@@ -623,8 +448,10 @@ container_base_3d::iterator_subset& container_base_3d::iterator_subset::operator
 }
 
 /** Decrements the iterator.
- * \param[in] decre the number of elements to decrement by. */
+ * \param[in] decre the number of elements to decrement by, which may be
+ *                  negative. */
 container_base_3d::iterator_subset& container_base_3d::iterator_subset::operator-=(const difference_type& decre) {
+    if(decre<0) return *this+=-decre;
     int &q_=ptr.q,&ijk_=ptr.ijk,n=decre;
     bool continue_check=true;
     while(n>0 && continue_check) {
@@ -641,7 +468,7 @@ container_base_3d::iterator_subset& container_base_3d::iterator_subset::operator
         }
         else{ //particles exist in the remaining sebset grids, but need to further check if they are within the shape bound
             bool continue_check_ijk_2=true;
-            while(cl_iter->mode!=no_check&&out_of_bounds()&&continue_check_ijk_2) {
+            while(continue_check_ijk_2&&cl_iter->mode!=no_check&&out_of_bounds()) {
                 q_--;
                 while(q_<0&&continue_check_ijk_2) {
                     continue_check_ijk_2=previous_block();
@@ -661,10 +488,13 @@ container_base_3d::iterator_subset& container_base_3d::iterator_subset::operator
     return *this;
 }
 
-/* Dereferences the iterator.
- * \param[in] incre the number of elements to offset by. */
-c_info& container_base_3d::iterator_subset::operator[](const difference_type& incre) const {
-    static c_info ci;
+/** Returns information about the particle a given number of elements away
+ * from this iterator. It is returned by value, so that the function can be
+ * called safely from several threads at once.
+ * \param[in] incre the number of elements to offset by.
+ * \return The block and index of the particle. */
+c_info container_base_3d::iterator_subset::operator[](const difference_type& incre) const {
+    c_info ci;
     iterator_subset tmp(*this);
     if(incre>0){tmp+=incre;}
     else{tmp-=abs(incre);}
@@ -687,74 +517,74 @@ container_base_3d::iterator_subset container_base_3d::end(subset_info_3d& si) {
     return iterator_subset(&si,c_info(ijk_,si.co[ijk_]),i_,j_,k_);
 }
 
+/** Moves the iterator to a given position in the particle ordering. If the
+ * position is past the last particle, then the iterator is set to
+ * one-past-the-end, defined as (nxyz,0). If the position is before the first
+ * particle, then it is set to one-before-the-start, defined as (0,-1).
+ * \param[in] n the position in the ordering. */
+void container_base_3d::iterator_order::set_position(int n) {
+    if(n>=pn_upper_bound) {ptr_n=pn_upper_bound;ptr.set(nxyz,0);}
+    else if(n<0) {ptr_n=-1;ptr.set(0,-1);}
+    else {ptr_n=n;ptr.set(cp_iter[2*n],cp_iter[2*n+1]);}
+}
+
 /** Increments the iterator by one element. */
 container_base_3d::iterator_order& container_base_3d::iterator_order::operator++() {
-    ptr_n++;
-    if(ptr_n<pn_upper_bound){ptr.set(cp_iter[2*ptr_n],cp_iter[2*ptr_n+1]);}
-    else{ptr_n=pn_upper_bound; ptr.set(nxyz,0);}//out of range, set as one-over-the-last
+    set_position(ptr_n+1);
     return *this;
 }
 
 /** Increments the iterator by one element. */
 container_base_3d::iterator_order container_base_3d::iterator_order::operator++(int) {
     iterator_order tmp(*this);
-    ptr_n++;
-    if(ptr_n<pn_upper_bound){ptr.set(cp_iter[2*ptr_n],cp_iter[2*ptr_n+1]);}
-    else{ptr_n=pn_upper_bound; ptr.set(nxyz,0);}//out of range, set as one-over-the-last
+    set_position(ptr_n+1);
     return tmp;
 }
 
 /** Decrements the iterator by one element. */
 container_base_3d::iterator_order& container_base_3d::iterator_order::operator--() {
-    ptr_n--;
-    if(ptr_n>=0){ptr.set(cp_iter[2*ptr_n],cp_iter[2*ptr_n+1]);}
-    else{ptr_n=-1; ptr.set(0,-1);} //one-before-the-start
+    set_position(ptr_n-1);
     return *this;
 }
 
 /** Decrements the iterator by one element. */
 container_base_3d::iterator_order container_base_3d::iterator_order::operator--(int) {
     iterator_order tmp(*this);
-    ptr_n--;
-    if(ptr_n>=0){ptr.set(cp_iter[2*ptr_n],cp_iter[2*ptr_n+1]);}
-    else{ptr_n=-1; ptr.set(0,-1);} //one-before-the-start
+    set_position(ptr_n-1);
     return tmp;
 }
 
 /** Calculates the number of elements between this iterator and another.
  * \param[in] rhs a reference to another iterator. */
 container_base_3d::iterator_order::difference_type container_base_3d::iterator_order::operator-(const iterator_order& rhs) const {
-    difference_type diff=ptr_n-rhs.ptr_n;
-    return diff;
+    return ptr_n-rhs.ptr_n;
 }
 
 /** Increments the iterator.
- * \param[in] incre the number of elements to increment by. */
+ * \param[in] incre the number of elements to increment by, which may be
+ *                  negative. */
 container_base_3d::iterator_order& container_base_3d::iterator_order::operator+=(const difference_type& incre) {
-    ptr_n+=incre;
-    if(ptr_n<pn_upper_bound){ptr.set(cp_iter[2*ptr_n],cp_iter[2*ptr_n+1]);}
-    else{ptr_n=pn_upper_bound; ptr.set(nxyz,0);}//out of range, set as one-over-the-last
+    set_position(ptr_n+incre);
     return *this;
 }
 
 /** Decrements the iterator.
- * \param[in] decre the number of elements to decrement by. */
+ * \param[in] decre the number of elements to decrement by, which may be
+ *                  negative. */
 container_base_3d::iterator_order& container_base_3d::iterator_order::operator-=(const difference_type& decre) {
-    ptr_n-=decre;
-    if(ptr_n>=0){ptr.set(cp_iter[2*ptr_n],cp_iter[2*ptr_n+1]);}
-    else{ptr_n=-1; ptr.set(0,-1);} //one-before-the-start
+    set_position(ptr_n-decre);
     return *this;
 }
 
-/* Dereferences the iterator.
- * \param[in] incre the number of elements to offset by. */
-c_info& container_base_3d::iterator_order::operator[](const difference_type& incre) const {
-    static c_info ci;
-    int ci_n=ptr_n+incre;
-    if(ci_n>=0 && ci_n<pn_upper_bound){ci.set(cp_iter[2*ci_n],cp_iter[2*ci_n+1]);}
-    else if(ci_n<0){ci.set(0,-1);} //out of range, return 1-before-the-start
-    else{ci.set(nxyz,0);} //out of range, return 1-over-the-last
-    return ci;
+/** Returns information about the particle a given number of elements away
+ * from this iterator. It is returned by value, so that the function can be
+ * called safely from several threads at once.
+ * \param[in] incre the number of elements to offset by.
+ * \return The block and index of the particle. */
+c_info container_base_3d::iterator_order::operator[](const difference_type& incre) const {
+    iterator_order tmp(*this);
+    tmp.set_position(ptr_n+incre);
+    return tmp.ptr;
 }
 
 /** Returns an iterator pointing to the first particle in the container.
@@ -772,423 +602,161 @@ container_base_3d::iterator_order container_base_3d::end(particle_order &vo) {
 
 //--------------------------iterator triclinic---------------------
 
-//copy-assignable
-container_triclinic_base::iterator& container_triclinic_base::iterator::operator=(iterator other)
-{
-    co_iter=other.co_iter;
-    ptr=other.ptr;
-    nxoy=other.nxoy;
-    nxey=other.nxey;
-    nxwy=other.nxwy;
-    wz=other.wz;
-    ijk0=other.ijk0;
-    inc2=other.inc2;
+/** Initializes the iterator, setting it to point at the first particle in the
+ * primary domain of a triclinic container. If the container is empty, then
+ * the iterator points one-past-the-end.
+ * \param[in] co_ a pointer to the particle count array.
+ * \param[in] nx_ the number of blocks in the x direction.
+ * \param[in] oy_ the total number of blocks in the y direction, including
+ *                image blocks.
+ * \param[in] (ey_,wy_) the lower (inclusive) and upper (exclusive) y indices
+ *                      of the primary domain.
+ * \param[in] wz_ the upper (exclusive) z index of the primary domain.
+ * \param[in] ez_ the lower (inclusive) z index of the primary domain. */
+container_triclinic_base::iterator::iterator(int *co_,int nx_,int oy_,int ey_,int wy_,int wz_,int ez_)
+    : ptr(nx_*(ey_+oy_*ez_),0), co_iter(co_), nxoy(nx_*oy_), nxey(nx_*ey_),
+    nxwy(nx_*wy_), ijk0(ptr.ijk), inc2(2*nx_*ey_+1), ijk_end(nx_*(wy_+oy_*(wz_-1))) {
+    advance(ptr.ijk,ptr.q,0);
+}
+
+/** Initializes the iterator, setting it to point at a given particle.
+ * \param[in] co_ a pointer to the particle count array.
+ * \param[in] nx_ the number of blocks in the x direction.
+ * \param[in] oy_ the total number of blocks in the y direction, including
+ *                image blocks.
+ * \param[in] (ey_,wy_) the lower (inclusive) and upper (exclusive) y indices
+ *                      of the primary domain.
+ * \param[in] wz_ the upper (exclusive) z index of the primary domain.
+ * \param[in] ez_ the lower (inclusive) z index of the primary domain.
+ * \param[in] ptr_ the particle to point to. */
+container_triclinic_base::iterator::iterator(int *co_,int nx_,int oy_,int ey_,int wy_,int wz_,int ez_,c_info ptr_)
+    : ptr(ptr_), co_iter(co_), nxoy(nx_*oy_), nxey(nx_*ey_), nxwy(nx_*wy_),
+    ijk0(nx_*(ey_+oy_*ez_)), inc2(2*nx_*ey_+1), ijk_end(nx_*(wy_+oy_*(wz_-1))) {}
+
+/** Moves a particle position forward by a given number of particles, visiting
+ * only the primary blocks. If this goes past the last particle, then the
+ * position is set to one-past-the-end, defined as (ijk_end,0). The particle
+ * count array is only read for primary blocks.
+ * \param[in,out] (ijk_,q_) the block and the index within the block.
+ * \param[in] n the number of particles to move by, which must not be
+ *              negative. */
+void container_triclinic_base::iterator::advance(int &ijk_,int &q_,int n) const {
+    q_+=n;
+    while(ijk_<ijk_end&&q_>=co_iter[ijk_]) {q_-=co_iter[ijk_];ijk_=next_block(ijk_);}
+    if(ijk_>=ijk_end) {ijk_=ijk_end;q_=0;}
+}
+
+/** Moves a particle position backward by a given number of particles,
+ * visiting only the primary blocks. If this goes before the first particle,
+ * then the position is set to one-before-the-start, defined as (ijk0,-1).
+ * \param[in,out] (ijk_,q_) the block and the index within the block.
+ * \param[in] n the number of particles to move by, which must not be
+ *              negative. */
+void container_triclinic_base::iterator::retreat(int &ijk_,int &q_,int n) const {
+    q_-=n;
+    while(q_<0&&ijk_>ijk0) {ijk_=prev_block(ijk_);q_+=co_iter[ijk_];}
+    if(q_<0) {ijk_=ijk0;q_=-1;}
+}
+
+/** Increments the iterator by one element. */
+container_triclinic_base::iterator& container_triclinic_base::iterator::operator++() {
+    advance(ptr.ijk,ptr.q,1);
     return *this;
 }
 
-//Can be compared for equivalence using the equality/inequality operators
-bool container_triclinic_base::iterator::operator==(const iterator& rhs) const
-{
-    if(ptr.ijk==rhs.ptr.ijk && ptr.q==rhs.ptr.q){return true;}
-    else{return false;}
-}
-bool container_triclinic_base::iterator::operator!=(const iterator& rhs) const
-{
-    if(ptr.ijk==rhs.ptr.ijk && ptr.q==rhs.ptr.q){return false;}
-    else{return true;}
-}
-
-//Can be incremented (if in a dereferenceable state).
-//The result is either also dereferenceable or a past-the-end iterator.
-//Two iterators that compare equal, keep comparing equal after being both increased.
-container_triclinic_base::iterator& container_triclinic_base::iterator::operator++()
-{
-    int q_=ptr.q; int ijk_=ptr.ijk;
-    int n=1;
-    int diff=q_+n-co_iter[ijk_];
-    while(diff>=0){
-        n=n-co_iter[ijk_]+q_;
-        //determine next block ijk increment to:
-        //First determine if current block ijk is at x=nx-1 && y=wy-1;
-        //If so, next block ijk_+=inc2
-        //else: ijk_++
-        if((ijk_+1-nxwy)%nxoy==0){
-            ijk_+=inc2;
-        } else {
-            ijk_++;
-        }
-        q_=0;
-        diff=q_+n-co_iter[ijk_];
-    }
-    ptr.set(ijk_,q_+n);
-    return *this;
-}
-container_triclinic_base::iterator container_triclinic_base::iterator::operator++(int)
-{
+/** Increments the iterator by one element. */
+container_triclinic_base::iterator container_triclinic_base::iterator::operator++(int) {
     iterator tmp(*this);
-    int q_=ptr.q; int ijk_=ptr.ijk;
-    int n=1;
-    int diff=q_+n-co_iter[ijk_];
-    while(diff>=0){
-        n=n-co_iter[ijk_]+q_;
-        //determine next block ijk increment to:
-        //First determine if current block ijk is at x=nx-1 && y=wy-1;
-        //If so, next block ijk_+=inc2
-        //else: ijk_++
-        if((ijk_+1-nxwy)%nxoy==0){
-            ijk_+=inc2;
-        } else {
-            ijk_++;
-        }
-        q_=0;
-        diff=q_+n-co_iter[ijk_];
-    }
-    ptr.set(ijk_,q_+n);
+    advance(ptr.ijk,ptr.q,1);
     return tmp;
 }
 
-//Can be decremented (if a dereferenceable iterator value precedes it).
-container_triclinic_base::iterator& container_triclinic_base::iterator::operator--()
-{
-    int q_=ptr.q; int ijk_=ptr.ijk;
-    int n=1;
-    int diff=q_-n;
-    while(diff<0){
-        n=n-q_-1;
-        //find next block decrement to
-        //if current block is at i=0, j=ey, then decrement inc2
-        //else ijk_--
-        if((ijk_-nxey)%nxoy==0){
-            ijk_-=inc2;
-        } else {
-            ijk_--;
-        }
-        q_=co_iter[ijk_]-1;
-        diff=q_-n;
-    }
-    ptr.set(ijk_,q_-n);
-    return *this;
-}
-container_triclinic_base::iterator container_triclinic_base::iterator::operator--(int)
-{
-    iterator tmp(*this);
-    int q_=ptr.q; int ijk_=ptr.ijk;
-    int n=1;
-    int diff=q_-n;
-    while(diff<0){
-        n=n-q_-1;
-        //find next block decrement to
-        //if current block is at i=0, j=ey, then decrement inc2
-        //else ijk_--
-        if((ijk_-nxey)%nxoy==0){
-            ijk_-=inc2;
-        } else {
-            ijk_--;
-        }
-        q_=co_iter[ijk_]-1;
-        diff=q_-n;
-    }
-    ptr.set(ijk_,q_-n);
-    return tmp;
-}
-
-//Supports the arithmetic operators + and - between an iterator and an integer value, or subtracting an iterator from another.
-container_triclinic_base::iterator::difference_type container_triclinic_base::iterator::operator-(const iterator& rhs) const
-{
-    difference_type diff=0;
-    if(ptr.ijk==rhs.ptr.ijk){
-        if(ptr.q==rhs.ptr.q){
-            diff=0;
-        }
-        else{
-            diff=ptr.q-rhs.ptr.q;
-        }
-    }
-    else{
-        int ijk_small=rhs.ptr.ijk; int q_small=rhs.ptr.q;
-        int ijk_big=ptr.ijk; int q_big=ptr.q;
-        bool negative=false;
-        if(ptr.ijk < rhs.ptr.ijk){
-            negative=true;
-            ijk_small=ptr.ijk; q_small=ptr.q;
-            ijk_big=rhs.ptr.ijk; q_big=rhs.ptr.q;
-        }
-
-        int ijk_diff=ijk_small+1;
-        while(ijk_diff<ijk_big){
-            diff+=co_iter[ijk_diff];
-            //determine next block ijk_diff increment to:
-            //First determine if current block ijk_diff is at x=nx-1 && y=wy-1;
-            //If so, next block ijk_diff+=inc2
-            //else: ijk_diff++
-            if((ijk_diff+1-nxwy)%nxoy==0){
-                ijk_diff+=inc2;
-            } else {
-                ijk_diff++;
-            }
-        }
-
-        diff=diff+q_big+(co_iter[ijk_small]-q_small);
-        if(negative==true){diff=-diff;}
-    }
-    return diff;
-}
-container_triclinic_base::iterator container_triclinic_base::iterator::operator+(const difference_type& incre) const
-{
-    iterator tmp(*this);
-    tmp+=incre;
-    return tmp;
-}
-container_triclinic_base::iterator container_triclinic_base::iterator::operator-(const difference_type& decre) const
-{
-    iterator tmp(*this);
-    tmp-=decre;
-    return tmp;
-}
-//Can be compared with inequality relational operators (<, >, <= and >=).
-bool container_triclinic_base::iterator::operator>(const iterator& rhs) const
-{
-    if(ptr.ijk > rhs.ptr.ijk){return true;}
-    else if(ptr.ijk==rhs.ptr.ijk && ptr.q > rhs.ptr.q){return true;}
-    else{return false;}
-}
-bool container_triclinic_base::iterator::operator<(const iterator& rhs) const
-{
-    if(ptr.ijk < rhs.ptr.ijk){return true;}
-    else if(ptr.ijk==rhs.ptr.ijk && ptr.q < rhs.ptr.q){return true;}
-    else{return false;}
-}
-bool container_triclinic_base::iterator::operator>=(const iterator& rhs) const
-{
-    if(ptr.ijk > rhs.ptr.ijk){return true;}
-    else if(ptr.ijk==rhs.ptr.ijk && ptr.q >= rhs.ptr.q){return true;}
-    else{return false;}
-}
-bool container_triclinic_base::iterator::operator<=(const iterator& rhs) const
-{
-    if(ptr.ijk < rhs.ptr.ijk){return true;}
-    else if(ptr.ijk==rhs.ptr.ijk && ptr.q <= rhs.ptr.q){return true;}
-    else{return false;}
-}
-
-//Supports compound assignment operations += and -=
-container_triclinic_base::iterator& container_triclinic_base::iterator::operator+=(const difference_type& incre)
-{
-    int q_=ptr.q; int ijk_=ptr.ijk;
-    int n=incre;
-    int diff=q_+n-co_iter[ijk_];
-    while(diff>=0){
-        n=n-co_iter[ijk_]+q_;
-        //determine next block ijk increment to:
-        //First determine if current block ijk is at x=nx-1 && y=wy-1;
-        //If so, next block ijk_+=inc2
-        //else: ijk_++
-        if((ijk_+1-nxwy)%nxoy==0){
-            ijk_+=inc2;
-        } else {
-            ijk_++;
-        }
-        q_=0;
-        diff=q_+n-co_iter[ijk_];
-    }
-    ptr.set(ijk_,q_+n);
-    return *this;
-}
-container_triclinic_base::iterator& container_triclinic_base::iterator::operator-=(const difference_type& decre)
-{
-    int q_=ptr.q; int ijk_=ptr.ijk;
-    int n=decre;
-    int diff=q_-n;
-    while(diff<0){
-        n=n-q_-1;
-        //find next block decrement to
-        //if current block is at i=0, j=ey, then decrement inc2
-        //else ijk_--
-        if((ijk_-nxey)%nxoy==0){
-            ijk_-=inc2;
-        } else {
-            ijk_--;
-        }
-        q_=co_iter[ijk_]-1;
-        diff=q_-n;
-    }
-    ptr.set(ijk_,q_-n);
+/** Decrements the iterator by one element. */
+container_triclinic_base::iterator& container_triclinic_base::iterator::operator--() {
+    retreat(ptr.ijk,ptr.q,1);
     return *this;
 }
 
-//Supports the offset dereference operator ([])
-c_info& container_triclinic_base::iterator::operator[](const difference_type& incre) const
-{
-    static c_info ci;
-    int q_=ptr.q; int ijk_=ptr.ijk;
-    int n=incre;
-    int diff=q_+n-co_iter[ijk_];
-    while(diff>=0){
-        n=n-co_iter[ijk_]+q_;
-        //determine next block ijk increment to:
-        //First determine if current block ijk is at x=nx-1 && y=wy-1;
-        //If so, next block ijk_+=inc2
-        //else: ijk_++
-        if((ijk_+1-nxwy)%nxoy==0){
-            ijk_+=inc2;
-        } else {
-            ijk_++;
-        }
-        q_=0;
-        diff=q_+n-co_iter[ijk_];
-    }
-    ci.set(ijk_,q_+n);
+/** Decrements the iterator by one element. */
+container_triclinic_base::iterator container_triclinic_base::iterator::operator--(int) {
+    iterator tmp(*this);
+    retreat(ptr.ijk,ptr.q,1);
+    return tmp;
+}
+
+/** Calculates the number of elements between this iterator and another. Only
+ * particles in the primary blocks are counted, so that end()-begin() is the
+ * number of particles in the container.
+ * \param[in] rhs a reference to another iterator. */
+container_triclinic_base::iterator::difference_type container_triclinic_base::iterator::operator-(const iterator& rhs) const {
+    if(ptr.ijk==rhs.ptr.ijk) return ptr.q-rhs.ptr.q;
+    bool negative=ptr.ijk<rhs.ptr.ijk;
+    const c_info &lo=negative?ptr:rhs.ptr,&hi=negative?rhs.ptr:ptr;
+
+    // Count the particles from lo to the end of its block, the particles in
+    // the primary blocks in between, and the particles in hi's block before
+    // hi
+    difference_type diff=co_iter[lo.ijk]-lo.q+hi.q;
+    for(int ijk_=next_block(lo.ijk);ijk_<hi.ijk;ijk_=next_block(ijk_)) diff+=co_iter[ijk_];
+    return negative?-diff:diff;
+}
+
+/** Increments the iterator.
+ * \param[in] incre the number of elements to increment by, which may be
+ *                  negative. */
+container_triclinic_base::iterator& container_triclinic_base::iterator::operator+=(const difference_type& incre) {
+    if(incre>=0) advance(ptr.ijk,ptr.q,incre);
+    else retreat(ptr.ijk,ptr.q,-incre);
+    return *this;
+}
+
+/** Decrements the iterator.
+ * \param[in] decre the number of elements to decrement by, which may be
+ *                  negative. */
+container_triclinic_base::iterator& container_triclinic_base::iterator::operator-=(const difference_type& decre) {
+    if(decre>=0) retreat(ptr.ijk,ptr.q,decre);
+    else advance(ptr.ijk,ptr.q,-decre);
+    return *this;
+}
+
+/** Returns information about the particle a given number of elements away
+ * from this iterator. It is returned by value, so that the function can be
+ * called safely from several threads at once.
+ * \param[in] incre the number of elements to offset by.
+ * \return The block and index of the particle. */
+c_info container_triclinic_base::iterator::operator[](const difference_type& incre) const {
+    c_info ci(ptr);
+    if(incre>=0) advance(ci.ijk,ci.q,incre);
+    else retreat(ci.ijk,ci.q,-incre);
     return ci;
 }
 
+/** Returns an iterator pointing to the first particle in the container.
+ * \return The iterator. */
 container_triclinic_base::iterator container_triclinic_base::begin() {
-    return iterator(co,nx,oy,ey,wy,wz,ez); //first particle in the container
+    return iterator(co,nx,oy,ey,wy,wz,ez);
 }
 
+/** Returns an iterator pointing past the last particle in the container.
+ * \return The iterator. */
 container_triclinic_base::iterator container_triclinic_base::end() {
-
-    int nxoy=nx*oy;
-    int nxey=nx*ey;
-    int inc2=2*nx*ey+1;
-
-    c_info ci;
-    //find the last particle to point to
-    int ijk_=wz*nxoy-nxey-1; //the last block in the primary domain
-    while(co[ijk_]==0){
-        //find next block decrement to
-        //if current block is at i=0, j=ey, then decrement inc2
-        //else ijk_--
-        if((ijk_-nxey)%nxoy==0){
-            ijk_-=inc2;
-        } else {
-            ijk_--;
-        }
-    }
-    int q_=co[ijk_];  //1 over the end of the particles
-    ci.set(ijk_,q_);
-    return iterator(co, nx, oy, ey, wy, wz, ez, ci);
+    return iterator(co,nx,oy,ey,wy,wz,ez,c_info(nx*(wy+oy*(wz-1)),0));
 }
 
-//------------------------iterator_order---------------------
-container_triclinic_base::iterator_order& container_triclinic_base::iterator_order::operator=(iterator_order other){
-    cp_iter=other.cp_iter;
-    ptr_n=other.ptr_n;
-    ptr=other.ptr;
-    return *this;
-}
-
-//Can be compared for equivalence using the equality/inequality operators
-bool container_triclinic_base::iterator_order::operator==(const iterator_order& rhs) const {
-    if(ptr_n==rhs.ptr_n){return true;}
-    else{return false;}
-}
-bool container_triclinic_base::iterator_order::operator!=(const iterator_order& rhs) const {
-    if(ptr_n==rhs.ptr_n){return false;}
-    else{return true;}
-}
-
-//Can be incremented (if in a dereferenceable state).
-//The result is either also dereferenceable or a past-the-end iterator.
-//Two iterators that compare equal, keep comparing equal after being both increased.
-container_triclinic_base::iterator_order& container_triclinic_base::iterator_order::operator++() {
-    ptr_n++;
-    int ijk_=cp_iter[2*ptr_n];
-    int q_=cp_iter[2*ptr_n+1];
-    ptr.set(ijk_,q_);
-    return *this;
-}
-container_triclinic_base::iterator_order container_triclinic_base::iterator_order::operator++(int) {
-    iterator_order tmp(*this);
-    ptr_n++;
-    int ijk_=cp_iter[2*ptr_n];
-    int q_=cp_iter[2*ptr_n+1];
-    ptr.set(ijk_,q_);
-    return tmp;
-}
-
-//Can be decremented (if a dereferenceable iterator value precedes it).
-container_triclinic_base::iterator_order& container_triclinic_base::iterator_order::operator--() {
-    ptr_n--;
-    int ijk_=cp_iter[2*ptr_n];
-    int q_=cp_iter[2*ptr_n+1];
-    ptr.set(ijk_,q_);
-    return *this;
-}
-container_triclinic_base::iterator_order container_triclinic_base::iterator_order::operator--(int) {
-    iterator_order tmp(*this);
-    ptr_n--;
-    int ijk_=cp_iter[2*ptr_n];
-    int q_=cp_iter[2*ptr_n+1];
-    ptr.set(ijk_,q_);
-    return tmp;
-}
-
-//Supports the arithmetic operators + and - between an iterator and an integer value, or subtracting an iterator from another.
-container_triclinic_base::iterator_order::difference_type container_triclinic_base::iterator_order::operator-(const iterator_order& rhs) const {
-    difference_type diff=ptr_n-rhs.ptr_n;
-    return diff;
-}
-container_triclinic_base::iterator_order container_triclinic_base::iterator_order::operator+(const difference_type& incre) const {
-    iterator_order tmp(*this);
-    tmp+=incre;
-    return tmp;
-}
-container_triclinic_base::iterator_order container_triclinic_base::iterator_order::operator-(const difference_type& decre) const {
-    iterator_order tmp(*this);
-    tmp-=decre;
-    return tmp;
-}
-
-//Can be compared with inequality relational operators (<, >, <= and >=).
-bool container_triclinic_base::iterator_order::operator>(const iterator_order& rhs) const {
-    return ptr_n>rhs.ptr_n;
-}
-bool container_triclinic_base::iterator_order::operator<(const iterator_order& rhs) const {
-    return ptr_n<rhs.ptr_n;
-}
-bool container_triclinic_base::iterator_order::operator>=(const iterator_order& rhs) const {
-    return ptr_n>=rhs.ptr_n;
-}
-bool container_triclinic_base::iterator_order::operator<=(const iterator_order& rhs) const {
-    return ptr_n<=rhs.ptr_n;
-}
-
-//Supports compound assignment operations += and -=
-container_triclinic_base::iterator_order& container_triclinic_base::iterator_order::operator+=(const difference_type& incre) {
-    ptr_n+=incre;
-    int ijk_=cp_iter[2*ptr_n];
-    int q_=cp_iter[2*ptr_n+1];
-    ptr.set(ijk_,q_);
-    return *this;
-}
-container_triclinic_base::iterator_order& container_triclinic_base::iterator_order::operator-=(const difference_type& decre) {
-    ptr_n-=decre;
-    int ijk_=cp_iter[2*ptr_n];
-    int q_=cp_iter[2*ptr_n+1];
-    ptr.set(ijk_,q_);
-    return *this;
-}
-
-//Supports the offset dereference operator ([])
-c_info& container_triclinic_base::iterator_order::operator[](const difference_type& incre) const {
-    static c_info ci;
-    int ci_n=ptr_n+incre;
-    int ijk_=cp_iter[2*ci_n];
-    int q_=cp_iter[2*ci_n+1];
-    ci.set(ijk_,q_);
-    return ci;
-}
-
+/** Returns an iterator pointing to the first particle in a particle_order
+ * list.
+ * \param[in] vo the particle_order class to follow.
+ * \return The iterator. */
 container_triclinic_base::iterator_order container_triclinic_base::begin(particle_order &vo) {
-    return iterator_order(vo); //first particle in the container
+    return iterator_order(vo,0,nx*(ey+oy*ez),nx*(wy+oy*(wz-1)));
 }
-container_triclinic_base::iterator_order container_triclinic_base::end(particle_order &vo) {    //vo, ptr, n
-    int ptr_n_=0.5*(vo.op-vo.o); //1-over-the-last-particle, eg. if 0,1,2,3,4 particle, here, ptr_n=5
-    c_info ci;
-    int ijk_=-1; //dummy
-    int q_=-1; //dummy
-    ci.set(ijk_,q_);
-    return iterator_order(vo, ci, ptr_n_);
+
+/** Returns an iterator pointing past the last particle in a particle_order
+ * list.
+ * \param[in] vo the particle_order class to follow.
+ * \return The iterator. */
+container_triclinic_base::iterator_order container_triclinic_base::end(particle_order &vo) {
+    return iterator_order(vo,int(vo.op-vo.o)/2,nx*(ey+oy*ez),nx*(wy+oy*(wz-1)));
 }
 
 }
