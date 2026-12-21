@@ -106,14 +106,11 @@ if(VORO_BUILD_EXAMPLES)
     get_filename_component(DIRPATH ${SOURCE} DIRECTORY)
     get_filename_component(DIRNAME ${DIRPATH} NAME)
 
-    # The programs in no_release are for development and are not built
-    if(NOT DIRNAME STREQUAL "no_release")
-      set(TARGET example_${DIRNAME}_${PROGNAME})
-      add_executable(${TARGET} ${SOURCE})
-      target_link_libraries(${TARGET} PRIVATE voro++)
-      set_target_properties(${TARGET} PROPERTIES OUTPUT_NAME ${PROGNAME}
-        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/examples/${DIRNAME}")
-    endif()
+    set(TARGET example_${DIRNAME}_${PROGNAME})
+    add_executable(${TARGET} ${SOURCE})
+    target_link_libraries(${TARGET} PRIVATE voro++)
+    set_target_properties(${TARGET} PROPERTIES OUTPUT_NAME ${PROGNAME}
+      RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/examples/${DIRNAME}")
   endforeach()
 endif()
 
