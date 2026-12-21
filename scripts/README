@@ -1,12 +1,22 @@
 Voro++ helper scripts
 =====================
-This directory contains auxiliary helper perl scripts for use with the library.
+This directory contains auxiliary helper Perl scripts for use with the
+command-line utility.
 
 random.pl - generates a random file of particles for testing the command-line
-utility. Type "perl -h random.pl" for more information.
+utility. Type "perl random.pl -h" for more information.
 
-network.pl - creates a neighbor network plot from a .vol file created by the
-command line utility using the -n option.
+network.pl - creates a neighbor network plot from a .vor file created by the
+command-line utility using the custom output string "%i %q %v %n". For
+example, the commands
 
-sum.pl - sums the volumes in a .vol file created by the command line utility,
-for checking purposes.
+voro++ -c "%i %q %v %n" 0 1 0 1 0 1 pack
+perl network.pl pack
+
+read the file pack.vor and create the file pack.net, which can be plotted in
+gnuplot using the command "splot 'pack.net' with lines".
+
+sum.pl - sums the volumes in a .vor file created by the command-line utility,
+for checking purposes. It assumes that the volumes are in the fifth column, as
+in the default output format, with or without the -r option. Type
+"perl sum.pl pack.vor" to sum the volumes in the file pack.vor.
