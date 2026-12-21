@@ -4,6 +4,8 @@
 /** \file v_compute_2d.cc
  * \brief Function implementantions for the 2D voro_compute class. */
 
+#include <climits>
+
 #include "worklist_2d.hh"
 #include "rad_option.hh"
 #include "v_compute_2d.hh"
@@ -18,11 +20,25 @@ namespace voro {
 template<class c_class_2d>
 voro_compute_2d<c_class_2d>::voro_compute_2d(c_class_2d &con_,int hx_,int hy_) :
     con(con_), boxx(con_.boxx), boxy(con_.boxy), xsp(con_.xsp),
-    ysp(con_.ysp), hx(hx_), hy(hy_), hxy(hx_*hy_), ps(con_.ps),
+    ysp(con_.ysp), hx(hx_), hy(hy_), hxy(mask_size(hx_,hy_)), ps(con_.ps),
     id(con_.id), p(con_.p), co(con_.co), bxsq(boxx*boxx+boxy*boxy),
     mv(0), qu_size(2*(2+hx+hy)), wl(con_.wl), mrad(con_.mrad),
     mask(new unsigned int[hxy]), qu(new int[qu_size]), qu_l(qu+qu_size) {
     reset_mask();
+}
+
+/** Checks that the total size of the search mask fits in an int, stopping
+ * with a fatal error if it does not. The mask can be larger than the
+ * container grid, since it covers two periodic images in each periodic
+ * direction. The total is computed in floating point for the check, so that
+ * it cannot overflow.
+ * \param[in] (hx_,hy_) the size of the mask in the x and y directions.
+ * \return The total size of the mask. */
+template<class c_class_2d>
+int voro_compute_2d<c_class_2d>::mask_size(int hx_,int hy_) {
+    if(double(hx_)*double(hy_)>double(INT_MAX))
+        voro_fatal_error("The search mask for a periodic container with this many blocks is too large",VOROPP_MEMORY_ERROR);
+    return hx_*hy_;
 }
 
 /** Scans all of the particles within a block to see if any of them have a
@@ -84,11 +100,11 @@ void voro_compute_2d<c_class_2d>::find_voronoi_cell(double x,double y,int ci,int
     di=int(fx*xsp*wl_fgrid_2d);dj=int(fy*ysp*wl_fgrid_2d);
 
     // The indices (di,dj) tell us which worklist to use, to test the blocks in
-    // the optimal order. But we only store worklists for the eighth of the
-    // region where di, dj, and dk are all less than half the full grid. The
-    // rest of the cases are handled by symmetry. In this section, we detect
-    // for these cases, by reflecting high values of di, dj. For these cases, a
-    // mask is constructed in m1 and m2 which is used to flip the worklist
+    // the optimal order. But we only store worklists for the quarter of the
+    // region where di and dj are both less than half the full grid. The rest
+    // of the cases are handled by symmetry. In this section, we detect these
+    // cases, by reflecting high values of di and dj. For these cases, a mask
+    // is constructed in m1 and m2 which is used to flip the worklist
     // information when it is loaded.
     if(di>=wl_hgrid_2d) {
         mxs=boxx-fx;
@@ -212,10 +228,10 @@ void voro_compute_2d<c_class_2d>::find_voronoi_cell(double x,double y,int ci,int
     }
 }
 
-/** Scans the six orthogonal neighbors of a given block and adds them to the
+/** Scans the four orthogonal neighbors of a given block and adds them to the
  * queue if they haven't been considered already. It assumes that the queue
- * will definitely have enough memory to add six entries at the end.
- * \param[in] (ei,ej,ek) the block to consider.
+ * will definitely have enough memory to add four entries at the end.
+ * \param[in] (ei,ej) the block to consider.
  * \param[in,out] qu_e a pointer to the end of the queue. */
 template<class c_class_2d>
 inline void voro_compute_2d<c_class_2d>::add_to_mask(int ei,int ej,int *&qu_e) {
@@ -226,8 +242,11 @@ inline void voro_compute_2d<c_class_2d>::add_to_mask(int ei,int ej,int *&qu_e) {
     if(ej<hy-1) if(*(mij+hx)!=mv) {if(qu_e==qu_l) qu_e=qu;*(mij+hx)=mv;*(qu_e++)=ei;*(qu_e++)=ej+1;}
 }
 
-/** Scans a worklist entry and adds any blocks to the queue
- * \param[in] (ei,ej,ek) the block to consider.
+/** Scans a worklist entry and adds any blocks to the queue.
+ * \param[in] q the worklist entry, which records which neighbors of the
+ *              block are not on the worklist.
+ * \param[in] mij a pointer to the mask entry of the block.
+ * \param[in] (ei,ej) the block to consider.
  * \param[in,out] qu_e a pointer to the end of the queue. */
 template<class c_class_2d>
 inline void voro_compute_2d<c_class_2d>::scan_bits_mask_add(unsigned int q,unsigned int *mij,int ei,int ej,int *&qu_e) {
@@ -243,8 +262,8 @@ inline void voro_compute_2d<c_class_2d>::scan_bits_mask_add(unsigned int q,unsig
 }
 
 /** This routine computes a Voronoi cell for a single particle in the
- * container. It can be called by the user, but is also forms the core part of
- * several of the main functions, such as store_cell_volumes(), print_all(),
+ * container. It can be called by the user, but it also forms the core part of
+ * several of the main functions, such as sum_cell_areas(), print_custom(),
  * and the drawing routines. The algorithm constructs the cell by testing over
  * the neighbors of the particle, working outwards until it reaches those
  * particles which could not possibly intersect the cell. For maximum
@@ -258,13 +277,14 @@ inline void voro_compute_2d<c_class_2d>::scan_bits_mask_add(unsigned int q,unsig
  * possibly intersect the cell. For blocks that intersect the cell, it tests
  * the particles in that block, and then adds the block neighbors to the list
  * of potential places to consider.
- * \param[in,out] c a reference to a voronoicell object.
+ * \param[in,out] c a reference to a voronoicell_2d or voronoicell_neighbor_2d
+ *                  object.
  * \param[in] ij the index of the block that the test particle is in.
  * \param[in] s the index of the particle within the test block.
  * \param[in] (ci,cj) the coordinates of the block that the test particle is
  *                    in relative to the container data structure.
  * \return False if the Voronoi cell was completely removed during the
- * computation and has zero volume, true otherwise. */
+ * computation and has zero area, true otherwise. */
 template<class c_class_2d>
 template<class v_cell_2d>
 bool voro_compute_2d<c_class_2d>::compute_cell(v_cell_2d &c,int ij,int s,int ci,int cj) {
@@ -308,19 +328,19 @@ bool voro_compute_2d<c_class_2d>::compute_cell(v_cell_2d &c,int ij,int s,int ci,
     mrs=c.max_radius_squared();
 
     // Now compute the fractional position of the particle within its region
-    // and store it in (fx,fy,fz). We use this to compute an index (di,dj,dk)
-    // of which subregion the particle is within.
+    // and store it in (fx,fy). We use this to compute an index (di,dj) of
+    // which subregion the particle is within.
     unsigned int m1,m2;
     con.frac_pos(x,y,ci,cj,fx,fy);
     di=int(fx*xsp*wl_fgrid_2d);dj=int(fy*ysp*wl_fgrid_2d);
 
-    // The indices (di,dj,dk) tell us which worklist to use, to test the blocks
-    // in the optimal order. But we only store worklists for the eighth of the
-    // region where di, dj, and dk are all less than half the full grid. The
-    // rest of the cases are handled by symmetry. In this section, we detect
-    // for these cases, by reflecting high values of di, dj, and dk. For these
-    // cases, a mask is constructed in m1 and m2 which is used to flip the
-    // worklist information when it is loaded.
+    // The indices (di,dj) tell us which worklist to use, to test the blocks in
+    // the optimal order. But we only store worklists for the quarter of the
+    // region where di and dj are both less than half the full grid. The rest
+    // of the cases are handled by symmetry. In this section, we detect these
+    // cases, by reflecting high values of di and dj. For these cases, a mask
+    // is constructed in m1 and m2 which is used to flip the worklist
+    // information when it is loaded.
     if(di>=wl_hgrid_2d) {
         gxs=fx;
         m1=127+(3<<21);m2=1+(1<<21);di=wl_fgrid_2d-1-di;if(di<0) di=0;
@@ -507,7 +527,7 @@ bool voro_compute_2d<c_class_2d>::compute_cell(v_cell_2d &c,int ij,int s,int ci,
         if(qu_s==qu_l) qu_s=qu;
 
         // Read in a block off the list, and compute the upper and lower
-        // coordinates in each of the three dimensions
+        // coordinates in each of the two dimensions
         ei=*(qu_s++);ej=*(qu_s++);
         xlo=(ei-i)*boxx-fx;xhi=xlo+boxx;
         ylo=(ej-j)*boxy-fy;yhi=ylo+boxy;
@@ -571,13 +591,13 @@ bool voro_compute_2d<c_class_2d>::compute_cell(v_cell_2d &c,int ij,int s,int ci,
 
 /** This function checks to see whether a particular block can possibly have
  * any intersection with a Voronoi cell, for the case when the closest point
- * from the cell center to the block is on an edge which points along the z
- * direction.
+ * from the cell center to the block is a corner of the block.
  * \param[in,out] c a reference to a Voronoi cell.
  * \param[in] (xl,yl) the relative x and y coordinates of the corner of the
  *                    block closest to the cell center.
  * \param[in] (xh,yh) the relative x and y coordinates of the corner of the
  *                    block furthest away from the cell center.
+ * \param[in,out] (r_mul,r_val) constants used for the radical tessellation.
  * \return False if the block may intersect, true if does not. */
 template<class c_class_2d>
 template<class v_cell_2d>
@@ -591,13 +611,14 @@ inline bool voro_compute_2d<c_class_2d>::corner_test(v_cell_2d &c,double xl,doub
 
 /** This function checks to see whether a particular block can possibly have
  * any intersection with a Voronoi cell, for the case when the closest point
- * from the cell center to the block is on a face aligned with the x direction.
+ * from the cell center to the block is on an edge of the block that is
+ * perpendicular to the x axis.
  * \param[in,out] c a reference to a Voronoi cell.
- * \param[in] xl the minimum distance from the cell center to the face.
+ * \param[in] xl the relative x coordinate of the edge, which is the minimum
+ *               distance from the cell center to the block.
  * \param[in] (y0,y1) the minimum and maximum relative y coordinates of the
  *                    block.
- * \param[in] (z0,z1) the minimum and maximum relative z coordinates of the
- *                    block.
+ * \param[in,out] (r_mul,r_val) constants used for the radical tessellation.
  * \return False if the block may intersect, true if does not. */
 template<class c_class_2d>
 template<class v_cell_2d>
@@ -610,13 +631,14 @@ inline bool voro_compute_2d<c_class_2d>::edge_x_test(v_cell_2d &c,double xl,doub
 
 /** This function checks to see whether a particular block can possibly have
  * any intersection with a Voronoi cell, for the case when the closest point
- * from the cell center to the block is on a face aligned with the y direction.
+ * from the cell center to the block is on an edge of the block that is
+ * perpendicular to the y axis.
  * \param[in,out] c a reference to a Voronoi cell.
- * \param[in] yl the minimum distance from the cell center to the face.
- * \param[in] (x0,x1) the minimum and maximum relative x coordinates of the
- *                    block.
- * \param[in] (z0,z1) the minimum and maximum relative z coordinates of the
- *                    block.
+ * \param[in] x0 the minimum relative x coordinate of the block.
+ * \param[in] yl the relative y coordinate of the edge, which is the minimum
+ *               distance from the cell center to the block.
+ * \param[in] x1 the maximum relative x coordinate of the block.
+ * \param[in,out] (r_mul,r_val) constants used for the radical tessellation.
  * \return False if the block may intersect, true if does not. */
 template<class c_class_2d>
 template<class v_cell_2d>

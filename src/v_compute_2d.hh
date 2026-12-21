@@ -1,7 +1,7 @@
 // Voro++, a cell-based Voronoi library
 // By Chris H. Rycroft and the Rycroft Group
 
-/** \file v_compute.hh
+/** \file v_compute_2d.hh
  * \brief Header file for the 2D voro_compute template and related classes. */
 
 #ifndef VOROPP_V_COMPUTE_2D_HH
@@ -74,8 +74,8 @@ class voro_compute_2d {
         bool compute_cell(v_cell_2d &c,int ij,int s,int ci,int cj);
         void find_voronoi_cell(double x,double y,int ci,int cj,int ij,particle_record_2d &w,double &mrs);
     private:
-        /** A constant set to boxx*boxx+boxy*boxy+boxz*boxz, which is
-         * frequently used in the computation. */
+        /** A constant set to boxx*boxx+boxy*boxy, which is frequently used
+         * in the computation. */
         const double bxsq;
         /** This sets the current value being used to mark tested blocks in the
          * mask. */
@@ -108,6 +108,7 @@ class voro_compute_2d {
         inline void scan_bits_mask_add(unsigned int q,unsigned int *mij,int ei,int ej,int *&qu_e);
         inline void scan_all(int ij,double x,double y,int di,int dj,particle_record_2d &w,double &mrs);
         void add_list_memory(int*& qu_s,int*& qu_e);
+        static int mask_size(int hx_,int hy_);
         /** Resets the mask in cases where the mask counter wraps around. */
         inline void reset_mask() {
             for(unsigned int *mp=mask;mp<mask+hxy;mp++) *mp=0;

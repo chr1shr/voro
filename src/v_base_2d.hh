@@ -1,7 +1,7 @@
 // Voro++, a cell-based Voronoi library
 // By Chris H. Rycroft and the Rycroft Group
 
-/** \file v_base.hh
+/** \file v_base_2d.hh
  * \brief Header file for the base 2D Voronoi container class. */
 
 #ifndef VOROPP_V_BASE_2D_HH
@@ -50,6 +50,17 @@ class voro_base_2d {
          * \param[in] a the number to consider.
          * \return The value of the custom int operation. */
         inline int step_int(double a) {return a<0?int(a)-1:int(a);}
+        /** Checks whether a coordinate that has been scaled by the inverse
+         * block size can safely be converted into a block index with
+         * step_int. The scaled coordinate must be a finite number of size
+         * less than 2^30, so that the block index, and the periodic image
+         * calculations that are based on it, fit in an int. The comparisons
+         * are written so that NaN is also rejected.
+         * \param[in] a the scaled coordinate to consider.
+         * \return True if the coordinate can be used, false otherwise. */
+        inline bool step_int_ok(double a) {
+            return a>-1073741824.&&a<1073741824.;
+        }
         /** A custom modulo function that returns consistent stepping for
          * negative numbers. For example, (-2,-1,0,1,2) step_mod 2 is
          * (0,1,0,1,0).
@@ -65,6 +76,7 @@ class voro_base_2d {
          * numbers. */
         inline int step_div(int a,int b) {return a>=0?a/b:-1+(a+1)/b;}
     private:
+        static int total_blocks(int nx_,int ny_);
         void compute_minimum(double &minr,double &xlo,double &xhi,double &ylo,double &yhi,int ti,int tj);
 };
 

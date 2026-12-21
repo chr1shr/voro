@@ -7,20 +7,25 @@
 #ifndef VOROPP_ITER_2D_HH
 #define VOROPP_ITER_2D_HH
 
+#include <algorithm>
+#include <iterator>
+
 #include "particle_order.hh"
 #include "container_2d.hh"
 #include "c_info.hh"
 
 namespace voro {
 
-class container_base_2d::iterator : public std::iterator<std::random_access_iterator_tag,c_info,int> {
+class container_base_2d::iterator {
     public:
         c_info ptr;
         int* co;
         int nxy;
-        typedef std::iterator<std::random_access_iterator_tag,c_info,int>::pointer pointer;
-        typedef std::iterator<std::random_access_iterator_tag,c_info,int>::reference reference;
-        typedef std::iterator<std::random_access_iterator_tag,c_info,int>::difference_type difference_type;
+        typedef std::random_access_iterator_tag iterator_category;
+        typedef c_info value_type;
+        typedef int difference_type;
+        typedef c_info* pointer;
+        typedef c_info& reference;
         iterator(){}
         iterator(int* co_,int _nxy);
         /** Initializes the iterator.
@@ -97,11 +102,14 @@ class container_base_2d::iterator : public std::iterator<std::random_access_iter
         }
         iterator& operator+=(const difference_type& incre);
         iterator& operator-=(const difference_type& decre);
-        c_info& operator[](const difference_type& incre) const;
+        c_info operator[](const difference_type& incre) const;
         friend class container_base_2d;
         friend void swap(iterator& a, iterator& b){
             std::swap(a.ptr.ijk, b.ptr.ijk);std::swap(a.ptr.q, b.ptr.q);
         }
+    private:
+        void advance(int &ijk_,int &q_,int n) const;
+        void retreat(int &ijk_,int &q_,int n) const;
 };
 
 class subset_info_2d {
@@ -147,14 +155,25 @@ class subset_info_2d {
         inline int step_mod(int a,int b) {return a>=0?a%b:b-1-(b-1-a)%b;}
         inline int step_div(int a,int b) {return a>=0?a/b:-1+(a+1)/b;}
         inline int step_int(double a) {return a<0?int(a)-1:int(a);}
+        /** Checks whether a range of coordinates, scaled by the inverse block
+         * size, is valid and can safely be converted into block indices. The
+         * comparisons are written so that NaN is rejected.
+         * \param[in] (lo,hi) the lower and upper ends of the range.
+         * \return True if the range is valid, false otherwise. */
+        inline bool range_ok(double lo,double hi) {
+            return lo<=hi&&lo>-1073741824.&&hi<1073741824.;
+        }
         void setup_common();
+        void setup_empty();
 };
 
-class container_base_2d::iterator_subset : public std::iterator<std::random_access_iterator_tag,c_info,int> {
+class container_base_2d::iterator_subset {
     public:
-        typedef std::iterator<std::random_access_iterator_tag,c_info,int>::pointer pointer;
-        typedef std::iterator<std::random_access_iterator_tag,c_info,int>::reference reference;
-        typedef std::iterator<std::random_access_iterator_tag,c_info,int>::difference_type difference_type;
+        typedef std::random_access_iterator_tag iterator_category;
+        typedef c_info value_type;
+        typedef int difference_type;
+        typedef c_info* pointer;
+        typedef c_info& reference;
         c_info ptr;
         subset_info_2d* cl_iter;
         int i,j,ci,cj;
@@ -197,7 +216,7 @@ class container_base_2d::iterator_subset : public std::iterator<std::random_acce
         difference_type operator-(const iterator_subset& rhs) const;
         iterator_subset& operator+=(const difference_type& incre);
         iterator_subset& operator-=(const difference_type& decre);
-        c_info& operator[](const difference_type& incre) const;
+        c_info operator[](const difference_type& incre) const;
         /** Calculates a new iterator by adding elements.
          * \param[in] incre the number of elements to increment by. */
         inline iterator_subset operator+(const difference_type& incre) const {
@@ -241,13 +260,18 @@ class container_base_2d::iterator_subset : public std::iterator<std::random_acce
             std::swap(a.ci,b.ci);std::swap(a.cj,b.cj);
             std::swap(a.px,b.px);std::swap(a.py,b.py);
         }
+    private:
+        bool step_forward();
+        bool step_backward();
 };
 
-class container_base_2d::iterator_order : public std::iterator<std::random_access_iterator_tag,c_info,int> {
+class container_base_2d::iterator_order {
     public:
-        typedef std::iterator<std::random_access_iterator_tag,c_info,int>::pointer pointer;
-        typedef std::iterator<std::random_access_iterator_tag,c_info,int>::reference reference;
-        typedef std::iterator<std::random_access_iterator_tag,c_info,int>::difference_type difference_type;
+        typedef std::random_access_iterator_tag iterator_category;
+        typedef c_info value_type;
+        typedef int difference_type;
+        typedef c_info* pointer;
+        typedef c_info& reference;
         c_info ptr;
         int* cp_iter;
         int* op_iter;
@@ -270,9 +294,7 @@ class container_base_2d::iterator_order : public std::iterator<std::random_acces
         iterator_order(particle_order& vo_,int ptr_n_,int _nxy)
             : cp_iter(vo_.o), op_iter(vo_.op), ptr_n(ptr_n_),pn_upper_bound((op_iter-cp_iter)/2),nxy(_nxy)
         {
-            if(ptr_n>=0 && ptr_n<pn_upper_bound){ptr.set(cp_iter[2*ptr_n],cp_iter[2*ptr_n+1]);}
-            else if(ptr_n<0){ptr_n=-1;ptr.set(0,-1);} //out of range, return 1-before-the-start
-            else{ptr_n=pn_upper_bound; ptr.set(nxy,0);} //out of range, return 1-over-the-last
+            set_ptr();
         }
         /** Initializes the iterator as a copy of another.
          * \param[in] ci a reference to an existing iterator. */
@@ -349,11 +371,13 @@ class container_base_2d::iterator_order : public std::iterator<std::random_acces
         }
         iterator_order& operator+=(const difference_type& incre);
         iterator_order& operator-=(const difference_type& decre);
-        c_info& operator[](const difference_type& incre) const;
+        c_info operator[](const difference_type& incre) const;
         friend class container_base_2d;
         friend void swap(iterator_order& a, iterator_order& b){
             std::swap(a.ptr.ijk, b.ptr.ijk);std::swap(a.ptr.q, b.ptr.q);std::swap(a.ptr_n,b.ptr_n);
         }
+    private:
+        void set_ptr();
 };
 
 }

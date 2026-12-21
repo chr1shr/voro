@@ -17,9 +17,7 @@ namespace voro {
  * This class represents a circular wall object. */
 struct wall_circle : public wall_2d {
     public:
-        /** Constructs a spherical wall object.
-         * \param[in] w_id_ an ID number to associate with the wall for
-         *                  neighbor tracking.
+        /** Constructs a circular wall object.
          * \param[in] (xc_,yc_) a position vector for the circle's
          *                      center.
          * \param[in] rc_ the radius of the circle.

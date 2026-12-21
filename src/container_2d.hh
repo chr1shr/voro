@@ -11,7 +11,6 @@
 #include <cstdlib>
 #include <cmath>
 #include <vector>
-using namespace std;
 
 #include "config.hh"
 #include "common.hh"
@@ -26,21 +25,22 @@ namespace voro {
 
 class subset_info_2d;
 
-/** \brief Class for representing a particle system in a three-dimensional
+/** \brief Class for representing a particle system in a two-dimensional
  * rectangular box.
  *
- * This class represents a system of particles in a three-dimensional
+ * This class represents a system of particles in a two-dimensional
  * rectangular box. Any combination of non-periodic and periodic coordinates
- * can be used in the three coordinate directions. The class is not intended
- * for direct use, but instead forms the base of the container and
- * container_poly classes that add specialized routines for computing the
+ * can be used in the two coordinate directions. The class is not intended for
+ * direct use, but instead forms the base of the container_2d and
+ * container_poly_2d classes that add specialized routines for computing the
  * regular and radical Voronoi tessellations respectively. It contains routines
- * that are commonly between these two classes, such as those for drawing the
- * domain, and placing particles within the internal data structure.
+ * that are common to these two classes, such as those for drawing the domain,
+ * and placing particles within the internal data structure.
  *
- * The class is derived from the wall_list class, which encapsulates routines
- * for associating walls with the container, and the voro_base class, which
- * encapsulates routines about the underlying computational grid. */
+ * The class is derived from the wall_list_2d class, which encapsulates
+ * routines for associating walls with the container, and the voro_base_2d
+ * class, which encapsulates routines about the underlying computational
+ * grid. */
 class container_base_2d : public voro_base_2d, public wall_list_2d {
     public:
         /** The minimum x coordinate of the container. */
@@ -116,6 +116,11 @@ class container_base_2d : public voro_base_2d, public wall_list_2d {
             if(x_prd) {x1=-(x2=0.5*(bx-ax));i=nx;} else {x1=ax-x;x2=bx-x;i=ci;}
             if(y_prd) {y1=-(y2=0.5*(by-ay));j=ny;} else {y1=ay-y;y2=by-y;j=cj;}
             c.init(x1,x2,y1,y2);
+
+            // In a periodic direction, the initial edges are the bisectors
+            // with the particle's own periodic images, so they are labeled
+            // with its ID
+            if(x_prd||y_prd) c.init_periodic_ids(x_prd,y_prd,id[ij][q]);
             if(!apply_walls(c,x,y)) return false;
             disp=ij-i-nx*j;
             return true;
@@ -171,7 +176,7 @@ class container_base_2d : public voro_base_2d, public wall_list_2d {
             fclose(fp);
         }
         void draw_domain_pov(FILE *fp=stdout);
-        /** Draws an outline of the domain in Gnuplot format.
+        /** Draws an outline of the domain in POV-Ray format.
          * \param[in] filename the filename to write to. */
         inline void draw_domain_pov(const char* filename) {
             FILE *fp=safe_fopen(filename,"w");
@@ -214,6 +219,17 @@ class container_base_2d : public voro_base_2d, public wall_list_2d {
         iterator_order begin(particle_order &vo);
         iterator_order end(particle_order &vo);
     protected:
+        /** Returns the number of the current thread, and checks that it is
+         * less than the maximum number of threads that was given when the
+         * container was created. This ensures that the per-thread arrays,
+         * such as the Voronoi computation objects, are never accessed out of
+         * range.
+         * \return The thread number. */
+        inline int checked_t_num() {
+            const int tn=t_num();
+            if(tn>=nt) voro_fatal_error("Thread number exceeds the number of threads given when the container was created; use change_number_thread to increase it",VOROPP_INTERNAL_ERROR);
+            return tn;
+        }
         void add_overflow_memory();
         void add_particle_memory(int i,int m);
         inline bool put_locate_block(int &ij,double &x,double &y);
@@ -233,10 +249,10 @@ class container_base_2d : public voro_base_2d, public wall_list_2d {
         double *p_oflow;
 };
 
-/** \brief Extension of the container_base class for computing regular Voronoi
- * tessellations.
+/** \brief Extension of the container_base_2d class for computing regular
+ * Voronoi tessellations.
  *
- * This class is an extension of the container_base class that has routines
+ * This class is an extension of the container_base_2d class that has routines
  * specifically for computing the regular Voronoi tessellation with no
  * dependence on particle radii. */
 class container_2d : public container_base_2d, public radius_mono {
@@ -253,21 +269,21 @@ class container_2d : public container_base_2d, public radius_mono {
         void add_parallel(double *pt_list,int num,int nt_);
         void import(FILE *fp=stdin);
         void import(particle_order &vo,FILE *fp=stdin);
-        /** Imports a list of particles from an open file stream into the
-         * container. Entries of three numbers (Particle ID, x position, y
-         * position) are searched for. If the file cannot be successfully read,
-         * then the routine causes a fatal error.
+        /** Imports a list of particles from a file into the container.
+         * Entries of three numbers (Particle ID, x position, y position) are
+         * searched for. If the file cannot be successfully read, then the
+         * routine causes a fatal error.
          * \param[in] filename the name of the file to open and read from. */
         inline void import(const char* filename) {
             FILE *fp=safe_fopen(filename,"r");
             import(fp);
             fclose(fp);
         }
-        /** Imports a list of particles from an open file stream into the
-         * container. Entries of three numbers (Particle ID, x position, y
-         * position) are searched for. In addition, the order in which
-         * particles are read is saved into an ordering class. If the file
-         * cannot be successfully read, then the routine causes a fatal error.
+        /** Imports a list of particles from a file into the container.
+         * Entries of three numbers (Particle ID, x position, y position) are
+         * searched for. In addition, the order in which particles are read is
+         * saved into an ordering class. If the file cannot be successfully
+         * read, then the routine causes a fatal error.
          * \param[in,out] vo the ordering class to use.
          * \param[in] filename the name of the file to open and read from. */
         inline void import(particle_order &vo,const char* filename) {
@@ -319,7 +335,10 @@ class container_2d : public container_base_2d, public radius_mono {
             fclose(fp);
         }
         bool find_voronoi_cell(double x,double y,double &rx,double &ry,int &pid);
-        /** Computes the Voronoi cell for given particle.
+        /** Computes the Voronoi cell for given particle. This routine can be
+         * called by several threads at once, but it stops with a fatal error
+         * if it is called from more threads than the maximum number that was
+         * given when the container was created.
          * \param[out] c a Voronoi cell class in which to store the computed
          *               cell.
          * \param[in] ij the block that the particle is within.
@@ -329,8 +348,7 @@ class container_2d : public container_base_2d, public radius_mono {
          * then the routine returns false. */
         template<class v_cell_2d>
         inline bool compute_cell(v_cell_2d &c,int ij,int q) {
-            const int tn=t_num();
-            return vc[tn]->compute_cell(c,ij,q,ij%nx,ij/nx);
+            return vc[checked_t_num()]->compute_cell(c,ij,q,ij%nx,ij/nx);
         }
         /** Computes the Voronoi cell for a particle currently being referenced
          * by a loop class.
@@ -349,10 +367,10 @@ class container_2d : public container_base_2d, public radius_mono {
         friend class voro_compute_2d<container_2d>;
 };
 
-/** \brief Extension of the container_base class for computing radical Voronoi
- * tessellations.
+/** \brief Extension of the container_base_2d class for computing radical
+ * Voronoi tessellations.
  *
- * This class is an extension of container_base class that has routines
+ * This class is an extension of the container_base_2d class that has routines
  * specifically for computing the radical Voronoi tessellation that depends on
  * the particle radii. */
 class container_poly_2d : public container_base_2d, public radius_poly_2d {
@@ -369,10 +387,10 @@ class container_poly_2d : public container_base_2d, public radius_poly_2d {
         void put_reconcile_overflow();
         void import(FILE *fp=stdin);
         void import(particle_order &vo,FILE *fp=stdin);
-        /** Imports a list of particles from an open file stream into the
-         * container_poly class. Entries of four numbers (Particle ID, x
-         * position, y position, radius) are searched for. If the file cannot
-         * be successfully read, then the routine causes a fatal error.
+        /** Imports a list of particles from a file into the container.
+         * Entries of four numbers (Particle ID, x position, y position,
+         * radius) are searched for. If the file cannot be successfully read,
+         * then the routine causes a fatal error.
          * \param[in] filename the name of the file to open and read
          *                     from. */
         inline void import(const char* filename) {
@@ -380,12 +398,11 @@ class container_poly_2d : public container_base_2d, public radius_poly_2d {
             import(fp);
             fclose(fp);
         }
-        /** Imports a list of particles from an open file stream into the
-         * container_poly class. Entries of four numbers (Particle ID, x
-         * position, y position, radius) are searched for. In addition, the
-         * order in which particles are read is saved into an ordering class.
-         * If the file cannot be successfully read, then the routine causes a
-         * fatal error.
+        /** Imports a list of particles from a file into the container.
+         * Entries of four numbers (Particle ID, x position, y position,
+         * radius) are searched for. In addition, the order in which particles
+         * are read is saved into an ordering class. If the file cannot be
+         * successfully read, then the routine causes a fatal error.
          * \param[in,out] vo the ordering class to use.
          * \param[in] filename the name of the file to open and read from. */
         inline void import(particle_order &vo,const char* filename) {
@@ -437,7 +454,10 @@ class container_poly_2d : public container_base_2d, public radius_poly_2d {
             print_custom(format,fp);
             fclose(fp);
         }
-        /** Computes the Voronoi cell for given particle.
+        /** Computes the Voronoi cell for given particle. This routine can be
+         * called by several threads at once, but it stops with a fatal error
+         * if it is called from more threads than the maximum number that was
+         * given when the container was created.
          * \param[out] c a Voronoi cell class in which to store the computed
          *               cell.
          * \param[in] ij the block that the particle is within.
@@ -447,8 +467,7 @@ class container_poly_2d : public container_base_2d, public radius_poly_2d {
          * then the routine returns false. */
         template<class v_cell_2d>
         inline bool compute_cell(v_cell_2d &c,int ij,int q) {
-            const int tn=t_num();
-            return vc[tn]->compute_cell(c,ij,q,ij%nx,ij/nx);
+            return vc[checked_t_num()]->compute_cell(c,ij,q,ij%nx,ij/nx);
         }
         /** Computes the Voronoi cell for a particle currently being referenced
          * by a loop class.

@@ -11,12 +11,14 @@
 
 namespace voro {
 
-/** Constructs a 2D Voronoi cell and sets up the initial memory.
+/** Constructs a 2D Voronoi cell and sets up the initial memory. The cell
+ * starts out empty, with no vertices, and must be initialized with init()
+ * before it is used.
  * \param[in] max_len_sq a maximum square length scale to set the internal
  *                   tolerance for floating point vertex calculations. */
 voronoicell_base_2d::voronoicell_base_2d(double max_len_sq) :
     current_vertices(init_vertices), current_delete_size(init_delete_size),
-    tol(tolerance*max_len_sq), ed(new int[2*current_vertices]),
+    p(0), tol(tolerance*max_len_sq), ed(new int[2*current_vertices]),
     pts(new double[2*current_vertices]), ds(new int[current_delete_size]),
     stacke(ds+current_delete_size) {}
 
@@ -84,10 +86,14 @@ void voronoicell_base_2d::draw_pov(double x,double y,FILE *fp) {
 }
 
 /** Computes the maximum radius squared of a vertex from the center of the
- * cell. It can be used to determine when enough particles have been testing an
- * all planes that could cut the cell have been considered.
- * \return The maximum radius squared of a vertex.*/
+ * cell. It can be used to determine when enough particles have been tested
+ * that all lines that could cut the cell have been considered. Since the
+ * vertex positions are stored at twice their true values, the result is four
+ * times the true maximum radius squared.
+ * \return Four times the maximum radius squared of a vertex, or zero if the
+ * cell is empty. */
 double voronoicell_base_2d::max_radius_squared() {
+    if(p==0) return 0;
     double r,s,*ptsp(pts+2),*ptse(pts+2*p);
     r=*pts*(*pts)+pts[1]*pts[1];
     while(ptsp<ptse) {
@@ -98,15 +104,17 @@ double voronoicell_base_2d::max_radius_squared() {
     return r;
 }
 
-/** Cuts the Voronoi cell by a particle whose center is at a separation of
- * (x,y) from the cell center. The value of rsq should be initially set to
- * \f$x^2+y^2\f$.
- * \param[in] (x,y) the normal vector to the plane.
- * \param[in] rsq the distance along this vector of the plane.
- * \return False if the plane cut deleted the cell entirely, true otherwise. */
+/** Tests whether a cutting line intersects the Voronoi cell, without cutting
+ * the cell. The line is specified in the same way as in nplane().
+ * \param[in] (x,y) the normal vector to the line.
+ * \param[in] rsq the position of the line along the normal vector.
+ * \return True if the line intersects the cell, so that some of the cell is
+ * on the far side of it, and false otherwise. An empty cell does not
+ * intersect any line. */
 bool voronoicell_base_2d::plane_intersects(double x,double y,double rsq) {
     int up=0,up2,up3;
     double u,u2,u3;
+    if(p==0) return false;
 
     // First try and find a vertex that is within the cutting plane, if there
     // is one. If one can't be found, then the cell is not cut by this plane
@@ -134,16 +142,25 @@ bool voronoicell_base_2d::plane_intersects(double x,double y,double rsq) {
     return true;
 }
 
-/** Cuts the Voronoi cell by a particle whose center is at a separation of
- * (x,y) from the cell center. The value of rsq should be initially set to
- * \f$x^2+y^2\f$.
- * \param[in] (x,y) the normal vector to the plane.
- * \param[in] rsq the distance along this vector of the plane.
- * \return False if the plane cut deleted the cell entirely, true otherwise. */
+/** Cuts the Voronoi cell by a line, removing the part of the cell on the far
+ * side of it. The line consists of the points \f$\vec{v}\f$, relative to the
+ * particle, that satisfy \f$2\vec{v}\cdot(x,y)=r_{sq}\f$. To cut the cell by
+ * the perpendicular bisector between the particle and another particle at a
+ * displacement of (x,y), the value of rsq should be set to \f$x^2+y^2\f$.
+ * \param[in] vc a reference to the specialized version of the calling class.
+ * \param[in] (x,y) the normal vector to the line.
+ * \param[in] rsq the position of the line along the normal vector.
+ * \param[in] p_id the ID of the particle or wall that makes the cut, which
+ *                 is recorded as the neighbor across the new edge.
+ * \return False if the cut deleted the cell entirely, true otherwise. */
 template<class vc_class>
 bool voronoicell_base_2d::nplane(vc_class &vc,double x,double y,double rsq,int p_id) {
     int up=0,up2,up3;
     double u,u2,u3;
+
+    // An empty cell, which has either not been initialized or been removed
+    // by a previous cut, remains empty
+    if(p==0) return false;
 
     // First try and find a vertex that is within the cutting plane, if there
     // is one. If one can't be found, then the cell is not cut by this plane
@@ -172,6 +189,16 @@ bool voronoicell_base_2d::nplane(vc_class &vc,double x,double y,double rsq,int p
     return nplane_cut(vc,x,y,rsq,p_id,u,up);
 }
 
+/** Carries out a cut of the Voronoi cell by a line, once a vertex on the far
+ * side of the line has been found by nplane().
+ * \param[in] vc a reference to the specialized version of the calling class.
+ * \param[in] (x,y) the normal vector to the line.
+ * \param[in] rsq the position of the line along the normal vector.
+ * \param[in] p_id the ID of the particle or wall that makes the cut.
+ * \param[in] u the position of the vertex relative to the line, as computed
+ *              by pos().
+ * \param[in] up the index of the vertex.
+ * \return False if the cut deleted the cell entirely, true otherwise. */
 template<class vc_class>
 bool voronoicell_base_2d::nplane_cut(vc_class &vc,double x,double y,double rsq,int p_id,double u,int up) {
     int cp,lp,up2,up3,*stackp=ds;
@@ -188,7 +215,10 @@ bool voronoicell_base_2d::nplane_cut(vc_class &vc,double x,double y,double rsq,i
         up2=ed[2*up2];
         l=u2;
         u2=pos(x,y,rsq,up2);
-        if(up2==up) return false;
+
+        // If every vertex is to be deleted, then the cell is removed
+        // entirely, and it is marked as being empty
+        if(up2==up) {p=0;return false;}
     }
 
     // Consider the first point that was found in the counter-clockwise
@@ -255,77 +285,88 @@ bool voronoicell_base_2d::nplane_cut(vc_class &vc,double x,double y,double rsq,i
             ed[2*up+1]=ed[2*p+1];
         } else p++;
     }
-    return p>=3;
+
+    // If fewer than three vertices remain, then the cell has no area, and it
+    // is marked as being empty
+    if(p<3) {p=0;return false;}
+    return true;
 }
 
-/** Returns a vector of the vertex vectors using the local coordinate system.
- * \param[out] v the vector to store the results in. */
+/** Returns the positions of the vertices of the cell, relative to the
+ * particle. The vertices are listed counter-clockwise around the cell,
+ * starting at vertex 0, in the order described in the class documentation.
+ * \param[out] v the vector to store the results in, as (x,y) pairs. */
 void voronoicell_base_2d::vertices(std::vector<double> &v) {
     v.resize(2*p);
-    double *ptsp=pts;
-    for(int i=0;i<2*p;i+=2) {
-        v[i]=*(ptsp++)*0.5;
-        v[i+1]=*(ptsp++)*0.5;
-    }
+    if(p==0) return;
+    int i=0,k=0;
+    do {
+        v[i++]=0.5*pts[2*k];
+        v[i++]=0.5*pts[2*k+1];
+        k=ed[2*k];
+    } while(k!=0);
 }
 
-/** Outputs the vertex vectors using the local coordinate system.
- * \param[out] fp the file handle to write to. */
+/** Outputs the positions of the vertices of the cell, relative to the
+ * particle, in the same counter-clockwise order as vertices().
+ * \param[in] fp the file handle to write to. */
 void voronoicell_base_2d::output_vertices(FILE *fp) {
-    if(p>0) {
-        fprintf(fp,"(%g,%g)",*pts*0.5,pts[1]*0.5);
-        for(double *ptsp=pts+2;ptsp<pts+2*p;ptsp+=2) fprintf(fp," (%g,%g)",*ptsp*0.5,ptsp[1]*0.5);
-    }
+    if(p==0) return;
+    fprintf(fp,"(%g,%g)",0.5*pts[0],0.5*pts[1]);
+    for(int k=ed[0];k!=0;k=ed[2*k]) fprintf(fp," (%g,%g)",0.5*pts[2*k],0.5*pts[2*k+1]);
 }
 
-/** Outputs the vertex vectors using the local coordinate system.
+/** Outputs the positions of the vertices of the cell, relative to the
+ * particle, in the same counter-clockwise order as vertices().
  * \param[in] pr the precision to output the numbers to.
- * \param[out] fp the file handle to write to. */
+ * \param[in] fp the file handle to write to. */
 void voronoicell_base_2d::output_vertices(int pr,FILE *fp) {
-    if(p>0) {
-        fprintf(fp,"(%.*g,%.*g)",pr,*pts*0.5,pr,pts[1]*0.5);
-        for(double *ptsp=pts+2;ptsp<pts+2*p;ptsp+=2) fprintf(fp," (%.*g,%.*g)",pr,*ptsp*0.5,pr,ptsp[1]*0.5);
-    }
+    if(p==0) return;
+    fprintf(fp,"(%.*g,%.*g)",pr,0.5*pts[0],pr,0.5*pts[1]);
+    for(int k=ed[0];k!=0;k=ed[2*k]) fprintf(fp," (%.*g,%.*g)",pr,0.5*pts[2*k],pr,0.5*pts[2*k+1]);
 }
 
-/** Returns a vector of the vertex vectors in the global coordinate system.
- * \param[out] v the vector to store the results in.
- * \param[in] (x,y,z) the position vector of the particle in the global
- *                    coordinate system. */
+/** Returns the positions of the vertices of the cell in the global coordinate
+ * system, in the same counter-clockwise order as vertices().
+ * \param[in] (x,y) the position of the particle in the global coordinate
+ *                  system.
+ * \param[out] v the vector to store the results in, as (x,y) pairs. */
 void voronoicell_base_2d::vertices(double x,double y,std::vector<double> &v) {
     v.resize(2*p);
-    double *ptsp=pts;
-    for(int i=0;i<2*p;i+=2) {
-        v[i]=x+*(ptsp++)*0.5;
-        v[i+1]=y+*(ptsp++)*0.5;
-    }
+    if(p==0) return;
+    int i=0,k=0;
+    do {
+        v[i++]=x+0.5*pts[2*k];
+        v[i++]=y+0.5*pts[2*k+1];
+        k=ed[2*k];
+    } while(k!=0);
 }
 
-/** Outputs the vertex vectors using the global coordinate system.
- * \param[out] fp the file handle to write to.
- * \param[in] (x,y,z) the position vector of the particle in the global
- *                    coordinate system. */
+/** Outputs the positions of the vertices of the cell in the global coordinate
+ * system, in the same counter-clockwise order as vertices().
+ * \param[in] (x,y) the position of the particle in the global coordinate
+ *                  system.
+ * \param[in] fp the file handle to write to. */
 void voronoicell_base_2d::output_vertices(double x,double y,FILE *fp) {
-    if(p>0) {
-        fprintf(fp,"(%g,%g)",x+*pts*0.5,y+pts[1]*0.5);
-        for(double *ptsp=pts+2;ptsp<pts+2*p;ptsp+=2) fprintf(fp," (%g,%g)",x+*ptsp*0.5,y+ptsp[1]*0.5);
-    }
+    if(p==0) return;
+    fprintf(fp,"(%g,%g)",x+0.5*pts[0],y+0.5*pts[1]);
+    for(int k=ed[0];k!=0;k=ed[2*k]) fprintf(fp," (%g,%g)",x+0.5*pts[2*k],y+0.5*pts[2*k+1]);
 }
 
-/** Outputs the vertex vectors using the global coordinate system.
+/** Outputs the positions of the vertices of the cell in the global coordinate
+ * system, in the same counter-clockwise order as vertices().
  * \param[in] pr the precision to output the numbers to.
- * \param[out] fp the file handle to write to.
- * \param[in] (x,y,z) the position vector of the particle in the global
- *                    coordinate system. */
+ * \param[in] (x,y) the position of the particle in the global coordinate
+ *                  system.
+ * \param[in] fp the file handle to write to. */
 void voronoicell_base_2d::output_vertices(int pr,double x,double y,FILE *fp) {
-    if(p>0) {
-        fprintf(fp,"(%.*g,%.*g)",pr,x+*pts*0.5,pr,y+pts[1]*0.5);
-        for(double *ptsp=pts+2;ptsp<pts+2*p;ptsp+=2) fprintf(fp," (%.*g,%.*g)",pr,x+*ptsp*0.5,pr,y+ptsp[1]*0.5);
-    }
+    if(p==0) return;
+    fprintf(fp,"(%.*g,%.*g)",pr,x+0.5*pts[0],pr,y+0.5*pts[1]);
+    for(int k=ed[0];k!=0;k=ed[2*k]) fprintf(fp," (%.*g,%.*g)",pr,x+0.5*pts[2*k],pr,y+0.5*pts[2*k+1]);
 }
 
 /** Calculates the perimeter of the Voronoi cell.
- * \return A floating point number holding the calculated distance. */
+ * \return The perimeter, or zero if the cell is empty. */
 double voronoicell_base_2d::perimeter() {
     if(p==0) return 0;
     int k=0,l;double perim=0,dx,dy;
@@ -339,8 +380,11 @@ double voronoicell_base_2d::perimeter() {
     return 0.5*perim;
 }
 
-/** Calculates the perimeter of the Voronoi cell.
- * \return A floating point number holding the calculated distance. */
+/** Calculates the lengths of the edges of the Voronoi cell. Entry k is the
+ * length of the edge from vertex k to vertex k+1 in the counter-clockwise
+ * order used by vertices(), with the last entry being the length of the edge
+ * from the last vertex back to the first.
+ * \param[out] vd the vector to store the lengths in. */
 void voronoicell_base_2d::edge_lengths(std::vector<double> &vd) {
     if(p==0) {vd.clear();return;}
     vd.resize(p);
@@ -349,23 +393,34 @@ void voronoicell_base_2d::edge_lengths(std::vector<double> &vd) {
         l=ed[2*k];
         dx=pts[2*k]-pts[2*l];
         dy=pts[2*k+1]-pts[2*l+1];
-        vd[i++]=sqrt(dx*dx+dy*dy);
+
+        // The vertex positions are stored at twice their true values, so
+        // the length is halved
+        vd[i++]=0.5*sqrt(dx*dx+dy*dy);
         k=l;
     } while (k!=0);
 }
 
-/** Calculates the perimeter of the Voronoi cell.
- * \return A floating point number holding the calculated distance. */
+/** Calculates the outward-pointing unit normal vectors of the edges of the
+ * Voronoi cell. The edges are listed in the same order as in edge_lengths(),
+ * so that entry k is the normal of the edge from vertex k to vertex k+1 in the
+ * order used by vertices(). If an edge is too short for its direction to be
+ * computed reliably, then (0,0) is stored for it instead.
+ * \param[out] vd the vector to store the normal vectors in, as (x,y) pairs. */
 void voronoicell_base_2d::normals(std::vector<double> &vd) {
     if(p==0) {vd.clear();return;}
     vd.resize(2*p);
     int i=0,k=0,l;double dx,dy,nor;
     do {
         l=ed[2*k];
-        dx=pts[2*k]-pts[2*l];
-        dy=pts[2*k+1]-pts[2*l+1];
+        dx=pts[2*l]-pts[2*k];
+        dy=pts[2*l+1]-pts[2*k+1];
         nor=dx*dx+dy*dy;
         if(nor>tol) {
+
+            // Since (dx,dy) points counter-clockwise around the cell, the
+            // vector (dy,-dx), obtained by rotating it clockwise by a right
+            // angle, points out of the cell
             nor=1/sqrt(nor);
             vd[i++]=dy*nor;
             vd[i++]=-dx*nor;
@@ -378,7 +433,7 @@ void voronoicell_base_2d::normals(std::vector<double> &vd) {
 }
 
 /** Calculates the area of the Voronoi cell.
- * \return A floating point number holding the calculated distance. */
+ * \return The area, or zero if the cell is empty. */
 double voronoicell_base_2d::area() {
     if(p==0) return 0;
     int k(*ed);double area=0,x=*pts,y=pts[1],dx1,dy1,dx2,dy2;
@@ -393,8 +448,9 @@ double voronoicell_base_2d::area() {
     return 0.125*area;
 }
 
-/** Calculates the centroid of the Voronoi cell.
- * \param[out] (cx,cy) The coordinates of the centroid. */
+/** Calculates the centroid of the Voronoi cell, relative to the particle.
+ * \param[out] (cx,cy) the coordinates of the centroid, which are set to zero
+ *                     if the cell is empty. */
 void voronoicell_base_2d::centroid(double &cx,double &cy) {
     cx=cy=0;
     static const double third=1/3.0;
@@ -462,10 +518,12 @@ void voronoicell_base_2d::second_moment(double *m) {
     m[0]*=1/384.0;m[1]*=1/384.0;m[2]*=1/384.0;
 }
 
-/** Computes the Voronoi cells for all particles in the container, and for each
- * cell, outputs a line containing custom information about the cell structure.
- * The output format is specified using an input string with control sequences
- * similar to the standard C printf() routine.
+/** Outputs a line containing custom information about the Voronoi cell. The
+ * output format is specified using an input string with control sequences
+ * similar to the standard C printf() routine. The lists of vertices (\%p and
+ * \%P), edge lengths (\%e), normal vectors (\%l), and neighbors (\%n) all
+ * use the same counter-clockwise order, so that entry k of each refers to the
+ * same edge.
  * \param[in] format the format of the output lines, using control sequences to
  *                   denote the different cell statistics.
  * \param[in] i the ID of the particle associated with this Voronoi cell.
@@ -495,15 +553,20 @@ void voronoicell_base_2d::output_custom(const char *format,int i,double x,double
                 case 'P': output_vertices(x,y,fp);break;
                 case 'm': fprintf(fp,"%g",0.25*max_radius_squared());break;
 
-                // Edge-related output
+                // Edge-related output. The lists are empty if the cell is
+                // empty, and the neighbor list is also empty if the cell
+                // does not record neighbor information, in which case
+                // nothing is printed.
                 case 'g': fprintf(fp,"%d",p);break;
                 case 'E': fprintf(fp,"%g",perimeter());break;
-                case 'e': edge_lengths(vd);voro_print_vector(vd,fp);break;
+                case 'e': edge_lengths(vd);
+                      if(!vd.empty()) voro_print_vector(vd,fp);
+                      break;
                 case 'l': normals(vd);
                       voro_print_positions_2d(vd,fp);
                       break;
                 case 'n': neighbors(vi);
-                      voro_print_vector(vi,fp);
+                      if(!vi.empty()) voro_print_vector(vi,fp);
                       break;
 
                 // Area-related output
@@ -519,27 +582,37 @@ void voronoicell_base_2d::output_custom(const char *format,int i,double x,double
                           fprintf(fp,"%g %g",x+cx,y+cy);
                       } break;
 
-                // Precision is specified
+                // Precision is specified. The codes that print integers are
+                // also accepted, and are printed in the same way as without a
+                // precision.
                 case '.': {
                         int pr;
                         if(voro_read_precision(fp,fmp,pr)) switch(*fmp) {
 
                             // Particle-related output
+                            case 'i': fprintf(fp,"%d",i);break;
                             case 'x': fprintf(fp,"%.*g",pr,x);break;
                             case 'y': fprintf(fp,"%.*g",pr,y);break;
                             case 'q': fprintf(fp,"%.*g %.*g",pr,x,pr,y);break;
-                            case 'r': fprintf(fp,"%g",r);break;
+                            case 'r': fprintf(fp,"%.*g",pr,r);break;
 
                             // Vertex-related output
+                            case 'w': fprintf(fp,"%d",p);break;
                             case 'p': output_vertices(pr,fp);break;
                             case 'P': output_vertices(pr,x,y,fp);break;
                             case 'm': fprintf(fp,"%.*g",pr,0.25*max_radius_squared());break;
 
                             // Edge-related output
+                            case 'g': fprintf(fp,"%d",p);break;
                             case 'E': fprintf(fp,"%.*g",pr,perimeter());break;
-                            case 'e': edge_lengths(vd);voro_print_vector(pr,vd,fp);break;
+                            case 'e': edge_lengths(vd);
+                                  if(!vd.empty()) voro_print_vector(pr,vd,fp);
+                                  break;
                             case 'l': normals(vd);
                                   voro_print_positions_2d(pr,vd,fp);
+                                  break;
+                            case 'n': neighbors(vi);
+                                  if(!vi.empty()) voro_print_vector(vi,fp);
                                   break;
 
                             // Area-related output
@@ -617,19 +690,30 @@ inline void voronoicell_neighbor_2d::n_add_memory_vertices(int ocv) {
     delete [] ne;ne=nne;
 }
 
+/** Returns the IDs of the neighbors of the cell, one for each edge. Entry k
+ * is the ID of the particle or wall on the other side of the edge from vertex
+ * k to vertex k+1, in the counter-clockwise order used by vertices(), so that
+ * the entries line up with those of edge_lengths() and normals(). The walls
+ * of the initial rectangle have the IDs -1 (minimum x), -2 (maximum x), -3
+ * (minimum y), and -4 (maximum y).
+ * \param[out] v the vector to store the results in. */
 void voronoicell_neighbor_2d::neighbors(std::vector<int> &v) {
     v.resize(p);
-    for(int i=0;i<p;i++) v[i]=ne[i];
-}
-
-void voronoicell_neighbor_2d::neighbors_sorted(std::vector<int> &v) {
-    v.resize(p);
     if(p==0) return;
-    int k=0,i=0;
+    int i=0,k=0;
     do {
         v[i++]=ne[k];
         k=ed[2*k];
-    } while (k!=0);
+    } while(k!=0);
+}
+
+/** Returns the IDs of the neighbors of the cell. This gives exactly the same
+ * result as neighbors(), and is kept for compatibility with earlier versions,
+ * in which neighbors() listed the IDs in the internal storage order and this
+ * routine listed them in counter-clockwise order.
+ * \param[out] v the vector to store the results in. */
+void voronoicell_neighbor_2d::neighbors_sorted(std::vector<int> &v) {
+    neighbors(v);
 }
 
 void voronoicell_neighbor_2d::init(double xmin,double xmax,double ymin,double ymax) {

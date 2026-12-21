@@ -1,15 +1,14 @@
-// Voro++, a 2D and 3D cell-based Voronoi library
-//
-// Author   : Chris H. Rycroft (LBL / UC Berkeley)
-// Email    : chr@alum.mit.edu
-// Date     : August 30th 2011
+// Voro++, a cell-based Voronoi library
+// By Chris H. Rycroft and the Rycroft Group
 
 /** \file v_base_2d.cc
  * \brief Function implementations for the base 2D Voronoi container class. */
-//#include <stdio.h>
+
+#include <climits>
 
 #include "v_base_2d.hh"
 #include "config.hh"
+#include "common.hh"
 
 namespace voro {
 
@@ -22,7 +21,7 @@ namespace voro {
  * the shell surrounding the worklist. The \f$r_i\f$ are then computed in
  * reverse order by considering the distance to \f$w_{i+1}\f$. */
 voro_base_2d::voro_base_2d(int nx_,int ny_,double boxx_,double boxy_) :
-    nx(nx_), ny(ny_), nxy(nx_*ny_), boxx(boxx_), boxy(boxy_),
+    nx(nx_), ny(ny_), nxy(total_blocks(nx_,ny_)), boxx(boxx_), boxy(boxy_),
     xsp(1/boxx_), ysp(1/boxy_), mrad(new double[wl_hgridsq_2d*wl_seq_length_2d]) {
     const unsigned int b1=1<<21,b2=1<<22,b3=1<<24,b4=1<<25;
     const double xstep=boxx/wl_fgrid_2d,ystep=boxy/wl_fgrid_2d;
@@ -59,6 +58,20 @@ voro_base_2d::voro_base_2d(int nx_,int ny_,double boxx_,double boxy_) :
             radp+=wl_seq_length_2d;
         }
     }
+}
+
+/** Checks that the numbers of blocks in the x and y directions are positive,
+ * and that the total number of blocks fits in an int. If not, the routine
+ * stops with a fatal error. The total is computed in floating point for the
+ * check, so that it cannot overflow.
+ * \param[in] (nx_,ny_) the numbers of blocks in the x and y directions.
+ * \return The total number of blocks. */
+int voro_base_2d::total_blocks(int nx_,int ny_) {
+    if(nx_<1||ny_<1)
+        voro_fatal_error("The number of blocks in each direction must be at least one",VOROPP_INTERNAL_ERROR);
+    if(double(nx_)*double(ny_)>double(INT_MAX))
+        voro_fatal_error("The total number of blocks is too large",VOROPP_MEMORY_ERROR);
+    return nx_*ny_;
 }
 
 /** Computes the minimum distance from a subregion to a given block. If this
