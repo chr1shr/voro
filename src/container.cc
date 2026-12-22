@@ -37,6 +37,11 @@ container_base::container_base(double ax_,double bx_,double ay_,double by_,doubl
 	id(new int*[nxyz]), p(new double*[nxyz]), co(new int[nxyz]), mem(new int[nxyz]), ps(ps_) {
 
 	int l;
+
+	// Check the initial memory allocation, since an invalid value would
+	// cause writes outside the block arrays
+	if(init_mem<1||init_mem>max_particle_memory)
+		voro_fatal_error("The initial memory per block must be between 1 and max_particle_memory",VOROPP_MEMORY_ERROR);
 	for(l=0;l<nxyz;l++) co[l]=0;
 	for(l=0;l<nxyz;l++) mem[l]=init_mem;
 	for(l=0;l<nxyz;l++) id[l]=new int[init_mem];
@@ -174,17 +179,28 @@ bool container_base::put_locate_block(int &ijk,double &x,double &y,double &z) {
 inline bool container_base::put_remap(int &ijk,double &x,double &y,double &z) {
 	int l;
 
-	ijk=step_int((x-ax)*xsp);
+	// Reject positions that are not finite, or so far away that the block
+	// indices would overflow. The test is written so that NaN fails it.
+	const double fx=(x-ax)*xsp,fy=(y-ay)*ysp,fz=(z-az)*zsp;
+	if(!(fabs(fx)<max_block_offset&&fabs(fy)<max_block_offset&&fabs(fz)<max_block_offset)) return false;
+
+	// In a non-periodic direction, a particle just below the upper wall can
+	// be mapped by rounding to the block past the last one, in which case it
+	// is put in the last block
+	ijk=step_int(fx);
 	if(xperiodic) {l=step_mod(ijk,nx);x+=boxx*(l-ijk);ijk=l;}
-	else if(ijk<0||ijk>=nx) return false;
+	else if(ijk<0) return false;
+	else if(ijk>=nx) {if(x<bx) ijk=nx-1;else return false;}
 
-	int j=step_int((y-ay)*ysp);
+	int j=step_int(fy);
 	if(yperiodic) {l=step_mod(j,ny);y+=boxy*(l-j);j=l;}
-	else if(j<0||j>=ny) return false;
+	else if(j<0) return false;
+	else if(j>=ny) {if(y<by) j=ny-1;else return false;}
 
-	int k=step_int((z-az)*zsp);
+	int k=step_int(fz);
 	if(zperiodic) {l=step_mod(k,nz);z+=boxz*(l-k);k=l;}
-	else if(k<0||k>=nz) return false;
+	else if(k<0) return false;
+	else if(k>=nz) {if(z<bz) k=nz-1;else return false;}
 
 	ijk+=nx*j+nxy*k;
 	return true;
@@ -201,21 +217,30 @@ inline bool container_base::put_remap(int &ijk,double &x,double &y,double &z) {
  * \return True if the particle is within the container or can be remapped into
  * it, false if it lies outside of the container bounds. */
 inline bool container_base::remap(int &ai,int &aj,int &ak,int &ci,int &cj,int &ck,double &x,double &y,double &z,int &ijk) {
-	ci=step_int((x-ax)*xsp);
+
+	// Reject positions that are not finite, or so far away that the block
+	// indices would overflow. The test is written so that NaN fails it.
+	const double fx=(x-ax)*xsp,fy=(y-ay)*ysp,fz=(z-az)*zsp;
+	if(!(fabs(fx)<max_block_offset&&fabs(fy)<max_block_offset&&fabs(fz)<max_block_offset)) return false;
+
+	ci=step_int(fx);
 	if(ci<0||ci>=nx) {
 		if(xperiodic) {ai=step_div(ci,nx);x-=ai*(bx-ax);ci-=ai*nx;}
+		else if(ci>=nx&&x<bx) {ai=0;ci=nx-1;}
 		else return false;
 	} else ai=0;
 
-	cj=step_int((y-ay)*ysp);
+	cj=step_int(fy);
 	if(cj<0||cj>=ny) {
 		if(yperiodic) {aj=step_div(cj,ny);y-=aj*(by-ay);cj-=aj*ny;}
+		else if(cj>=ny&&y<by) {aj=0;cj=ny-1;}
 		else return false;
 	} else aj=0;
 
-	ck=step_int((z-az)*zsp);
+	ck=step_int(fz);
 	if(ck<0||ck>=nz) {
 		if(zperiodic) {ak=step_div(ck,nz);z-=ak*(bz-az);ck-=ak*nz;}
+		else if(ck>=nz&&z<bz) {ak=0;ck=nz-1;}
 		else return false;
 	} else ak=0;
 

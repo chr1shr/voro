@@ -1,3 +1,57 @@
+Version 0.5.0 (December 22nd 2026)
+==================================
+This version keeps the class structure and interface of the 0.4 series, and
+incorporates the fixes for memory errors, invalid input, and incorrect results
+that were found while reviewing version 1.0. It is intended for programs that
+need more time before moving to version 1.0. Programs written for version 0.4.6
+or 0.4.7 can be compiled with it without changes, and the sizes of the main
+classes are the same as in version 0.4.7.
+
+Memory errors:
+* Fixed errors in the plane cutting routines when a cell has more than 256
+  vertices that lie on or near a cutting plane, which could write or read
+  outside the search stacks
+* Fixed out-of-bounds reads when a cell with a small amount of memory is
+  assigned to one whose memory has grown
+* Fixed a buffer overflow in the particle_order class when it is created with
+  an odd initial size
+* Particles with NaN, infinite, or extremely large coordinates are now
+  rejected. In a periodic container they could write outside the block arrays.
+  The find_voronoi_cell routines return false for such positions.
+* The containers now check the number of blocks and the initial memory per
+  block, and stop with an error message if they are invalid or would overflow
+  an integer
+* Fixed a use of deleted memory in the boundary class in the 2D code
+
+Incorrect results:
+* Fixed the periodic images in container_periodic and container_periodic_poly,
+  which were out of date if a particle was added after a cell had been
+  computed, and which could permanently include a particle from
+  compute_ghost_cell
+* Removed a diagnostic test in container_periodic that ended the program if two
+  particles were within a distance of 1e-5 of each other. It was added after
+  version 0.4.6, and was included in version 0.4.7 by mistake.
+* Fixed the searches for the highest and lowest vertices in the plane cutting
+  routines, which could skip part of a group of vertices at the same height
+* Fixed normals(), which returned zero vectors for small faces
+* The sphere, cylinder, and cone walls now work at any length scale. They used
+  a fixed threshold, so they were ignored in very small containers.
+* Particles just below the upper wall of a non-periodic container are no longer
+  dropped because of rounding errors
+* Fixed an infinite loop in print_edges(), and a missing bracket in the POV-Ray
+  output of the unitcell class
+
+Command-line utility:
+* The numerical arguments are checked, and values that aren't finite numbers
+  or integers are reported as errors. The limit on the number of blocks is
+  applied in all cases, and a missing argument to -m no longer causes a crash.
+* The sprintf routine is no longer used
+
+Other changes:
+* Added regression tests, which are run with "make check"
+* Added the VOROPP_VERSION macros to config.hh
+* Converted the README file to Markdown format
+
 Version 0.4.7 (December 19th 2026)
 ==================================
 This is a bug-fix release of the 0.4 series, for compatibility with existing

@@ -609,7 +609,7 @@ void container_boundary_2d::add_boundary_memory() {
 	// Reallocate the boundary vertex information
 	double *nbnds(new double[2*edbm]);
 	for(i=0;i<2*edbc;i++) nbnds[i]=bnds[i];
-	delete [] nbnds;bnds=nbnds;
+	delete [] bnds;bnds=nbnds;
 
 	// Reallocate the edge information
 	int *nedb(new int[2*edbm]);

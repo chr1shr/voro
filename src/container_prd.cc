@@ -8,9 +8,30 @@
  * \brief Function implementations for the container_periodic_base and
  * related classes. */
 
+#include <cmath>
+
 #include "container_prd.hh"
 
 namespace voro {
+
+/** Computes the number of layers of image blocks that are needed on each side
+ * of the primary domain, checking that the result fits in an int.
+ * \param[in] f the distance to cover, as a multiple of the block size.
+ * \return The number of layers. */
+static int image_layers(double f) {
+	if(!(f<1048576.)) voro_fatal_error("The periodic domain needs too many image blocks",VOROPP_MEMORY_ERROR);
+	return int(f+1);
+}
+
+/** Computes the total number of blocks, including the image blocks. The test
+ * is done in floating point, since the integer product could overflow.
+ * \param[in] (nx,oy,oz) the number of blocks in each direction.
+ * \return The total number of blocks. */
+static int total_blocks(int nx,int oy,int oz) {
+	if(double(nx)*double(oy)*double(oz)>double(max_blocks))
+		voro_fatal_error("The total number of blocks exceeds the maximum allowed",VOROPP_MEMORY_ERROR);
+	return nx*oy*oz;
+}
 
 /** The class constructor sets up the geometry of container, initializing the
  * minimum and maximum coordinates in each direction, and setting whether each
@@ -30,10 +51,15 @@ container_periodic_base::container_periodic_base(double bx_,double bxy_,double b
 		double bxz_,double byz_,double bz_,int nx_,int ny_,int nz_,int init_mem_,int ps_)
 	: unitcell(bx_,bxy_,by_,bxz_,byz_,bz_),
 	voro_base(nx_,ny_,nz_,bx_/nx_,by_/ny_,bz_/nz_), max_len_sq(unit_voro.max_radius_squared()),
-	ey(int(max_uv_y*ysp+1)), ez(int(max_uv_z*zsp+1)), wy(ny+ey), wz(nz+ez),
-	oy(ny+2*ey), oz(nz+2*ez), oxyz(nx*oy*oz), id(new int*[oxyz]), p(new double*[oxyz]),
+	ey(image_layers(max_uv_y*ysp)), ez(image_layers(max_uv_z*zsp)), wy(ny+ey), wz(nz+ez),
+	oy(ny+2*ey), oz(nz+2*ez), oxyz(total_blocks(nx,oy,oz)), id(new int*[oxyz]), p(new double*[oxyz]),
 	co(new int[oxyz]), mem(new int[oxyz]), img(new char[oxyz]), init_mem(init_mem_), ps(ps_) {
 	int i,j,k,l;
+
+	// Check the initial memory allocation, since an invalid value would
+	// cause writes outside the block arrays
+	if(init_mem<1||init_mem>max_particle_memory)
+		voro_fatal_error("The initial memory per block must be between 1 and max_particle_memory",VOROPP_MEMORY_ERROR);
 
 	// Clear the global arrays
 	int *pp=co;while(pp<co+oxyz) *(pp++)=0;
@@ -93,8 +119,8 @@ container_periodic_poly::container_periodic_poly(double bx_,double bxy_,double b
  * \param[in] (x,y,z) the position vector of the inserted particle. */
 void container_periodic::put(int n,double x,double y,double z) {
 	int ijk;
-	put_locate_block(ijk,x,y,z);
-	for(int l=0;l<co[ijk];l++) check_duplicate(n,x,y,z,id[ijk][l],p[ijk]+3*l);
+	if(!put_locate_block(ijk,x,y,z)) return;
+	clear_images();
 	id[ijk][co[ijk]]=n;
 	double *pp=p[ijk]+3*co[ijk]++;
 	*(pp++)=x;*(pp++)=y;*pp=z;
@@ -106,8 +132,8 @@ void container_periodic::put(int n,double x,double y,double z) {
  * \param[in] r the radius of the particle. */
 void container_periodic_poly::put(int n,double x,double y,double z,double r) {
 	int ijk;
-	put_locate_block(ijk,x,y,z);
-	for(int l=0;l<co[ijk];l++) check_duplicate(n,x,y,z,id[ijk][l],p[ijk]+4*l);
+	if(!put_locate_block(ijk,x,y,z)) return;
+	clear_images();
 	id[ijk][co[ijk]]=n;
 	double *pp=p[ijk]+4*co[ijk]++;
 	*(pp++)=x;*(pp++)=y;*(pp++)=z;*pp=r;
@@ -122,8 +148,8 @@ void container_periodic_poly::put(int n,double x,double y,double z,double r) {
  */
 void container_periodic::put(int n,double x,double y,double z,int &ai,int &aj,int &ak) {
 	int ijk;
-	put_locate_block(ijk,x,y,z,ai,aj,ak);
-	for(int l=0;l<co[ijk];l++) check_duplicate(n,x,y,z,id[ijk][l],p[ijk]+3*l);
+	if(!put_locate_block(ijk,x,y,z,ai,aj,ak)) return;
+	clear_images();
 	id[ijk][co[ijk]]=n;
 	double *pp=p[ijk]+3*co[ijk]++;
 	*(pp++)=x;*(pp++)=y;*pp=z;
@@ -138,8 +164,8 @@ void container_periodic::put(int n,double x,double y,double z,int &ai,int &aj,in
  */
 void container_periodic_poly::put(int n,double x,double y,double z,double r,int &ai,int &aj,int &ak) {
 	int ijk;
-	put_locate_block(ijk,x,y,z,ai,aj,ak);
-	for(int l=0;l<co[ijk];l++) check_duplicate(n,x,y,z,id[ijk][l],p[ijk]+4*l);
+	if(!put_locate_block(ijk,x,y,z,ai,aj,ak)) return;
+	clear_images();
 
 	id[ijk][co[ijk]]=n;
 	double *pp=p[ijk]+4*co[ijk]++;
@@ -154,7 +180,8 @@ void container_periodic_poly::put(int n,double x,double y,double z,double r,int 
  * \param[in] (x,y,z) the position vector of the inserted particle. */
 void container_periodic::put(particle_order &vo,int n,double x,double y,double z) {
 	int ijk;
-	put_locate_block(ijk,x,y,z);
+	if(!put_locate_block(ijk,x,y,z)) return;
+	clear_images();
 	id[ijk][co[ijk]]=n;
 	vo.add(ijk,co[ijk]);
 	double *pp=p[ijk]+3*co[ijk]++;
@@ -169,7 +196,8 @@ void container_periodic::put(particle_order &vo,int n,double x,double y,double z
  * \param[in] r the radius of the particle. */
 void container_periodic_poly::put(particle_order &vo,int n,double x,double y,double z,double r) {
 	int ijk;
-	put_locate_block(ijk,x,y,z);
+	if(!put_locate_block(ijk,x,y,z)) return;
+	clear_images();
 	id[ijk][co[ijk]]=n;
 	vo.add(ijk,co[ijk]);
 	double *pp=p[ijk]+4*co[ijk]++;
@@ -178,15 +206,18 @@ void container_periodic_poly::put(particle_order &vo,int n,double x,double y,dou
 }
 
 /** Takes a particle position vector and computes the region index into which
- * it should be stored. If the container is periodic, then the routine also
- * maps the particle position to ensure it is in the primary domain. If the
- * container is not periodic, the routine bails out.
+ * it should be stored, mapping the particle position to ensure it is in the
+ * primary domain. The routine bails out if the position is not finite.
  * \param[out] ijk the region index.
  * \param[in,out] (x,y,z) the particle position, remapped into the primary
  *                        domain if necessary.
  * \return True if the particle can be successfully placed into the container,
  * false otherwise. */
-void container_periodic_base::put_locate_block(int &ijk,double &x,double &y,double &z) {
+bool container_periodic_base::put_locate_block(int &ijk,double &x,double &y,double &z) {
+
+	// Reject positions that are not finite, or so far away that the block
+	// indices would overflow
+	if(!position_ok(x,y,z)) return false;
 
 	// Remap particle in the z direction if necessary
 	int k=step_int(z*zsp);
@@ -213,12 +244,12 @@ void container_periodic_base::put_locate_block(int &ijk,double &x,double &y,doub
 	j+=ey;k+=ez;
 	ijk+=nx*(j+oy*k);
 	if(co[ijk]==mem[ijk]) add_particle_memory(ijk);
+	return true;
 }
 
 /** Takes a particle position vector and computes the region index into which
- * it should be stored. If the container is periodic, then the routine also
- * maps the particle position to ensure it is in the primary domain. If the
- * container is not periodic, the routine bails out.
+ * it should be stored, mapping the particle position to ensure it is in the
+ * primary domain. The routine bails out if the position is not finite.
  * \param[out] ijk the region index.
  * \param[in,out] (x,y,z) the particle position, remapped into the primary
  *                        domain if necessary.
@@ -226,7 +257,11 @@ void container_periodic_base::put_locate_block(int &ijk,double &x,double &y,doub
  *                        in, with (0,0,0) corresponding to the primary domain.
  * \return True if the particle can be successfully placed into the container,
  * false otherwise. */
-void container_periodic_base::put_locate_block(int &ijk,double &x,double &y,double &z,int &ai,int &aj,int &ak) {
+bool container_periodic_base::put_locate_block(int &ijk,double &x,double &y,double &z,int &ai,int &aj,int &ak) {
+
+	// Reject positions that are not finite, or so far away that the block
+	// indices would overflow
+	if(!position_ok(x,y,z)) {ai=aj=ak=0;return false;}
 
 	// Remap particle in the z direction if necessary
 	int k=step_int(z*zsp);
@@ -253,6 +288,7 @@ void container_periodic_base::put_locate_block(int &ijk,double &x,double &y,doub
 	j+=ey;k+=ez;
 	ijk+=nx*(j+oy*k);
 	if(co[ijk]==mem[ijk]) add_particle_memory(ijk);
+	return true;
 }
 
 /** Takes a position vector and remaps it into the primary domain.
@@ -262,8 +298,14 @@ void container_periodic_base::put_locate_block(int &ijk,double &x,double &y,doub
  *                        within, once it has been remapped.
  * \param[in,out] (x,y,z) the position vector to consider, which is remapped
  *                        into the primary domain during the routine.
- * \param[out] ijk the block index that the vector is within. */
-inline void container_periodic_base::remap(int &ai,int &aj,int &ak,int &ci,int &cj,int &ck,double &x,double &y,double &z,int &ijk) {
+ * \param[out] ijk the block index that the vector is within.
+ * \return True if the vector was remapped, false if it is not finite or is
+ * extremely far away. */
+inline bool container_periodic_base::remap(int &ai,int &aj,int &ak,int &ci,int &cj,int &ck,double &x,double &y,double &z,int &ijk) {
+
+	// Reject positions that are not finite, or so far away that the block
+	// indices would overflow
+	if(!position_ok(x,y,z)) return false;
 
 	// Remap particle in the z direction if necessary
 	ck=step_int(z*zsp);
@@ -288,6 +330,7 @@ inline void container_periodic_base::remap(int &ai,int &aj,int &ak,int &ci,int &
 
 	cj+=ey;ck+=ez;
 	ijk=ci+nx*(cj+oy*ck);
+	return true;
 }
 
 /** Takes a vector and finds the particle whose Voronoi cell contains that
@@ -307,7 +350,7 @@ bool container_periodic::find_voronoi_cell(double x,double y,double z,double &rx
 
 	// Remap the vector into the primary domain and then search for the
 	// Voronoi cell that it is within
-	remap(ai,aj,ak,ci,cj,ck,x,y,z,ijk);
+	if(!remap(ai,aj,ak,ci,cj,ck,x,y,z,ijk)) return false;
 	vc.find_voronoi_cell(x,y,z,ci,cj,ck,ijk,w,mrs);
 
 	if(w.ijk!=-1) {
@@ -341,7 +384,7 @@ bool container_periodic_poly::find_voronoi_cell(double x,double y,double z,doubl
 
 	// Remap the vector into the primary domain and then search for the
 	// Voronoi cell that it is within
-	remap(ai,aj,ak,ci,cj,ck,x,y,z,ijk);
+	if(!remap(ai,aj,ak,ci,cj,ck,x,y,z,ijk)) return false;
 	vc.find_voronoi_cell(x,y,z,ci,cj,ck,ijk,w,mrs);
 
 	if(w.ijk!=-1) {
@@ -356,6 +399,32 @@ bool container_periodic_poly::find_voronoi_cell(double x,double y,double z,doubl
 		return true;
 	}
 	return false;
+}
+
+/** Checks that a position vector is finite, and that its block indices will fit
+ * in an int while it is being remapped into the primary domain. The test is
+ * written so that NaN fails it.
+ * \param[in] (x,y,z) the position vector.
+ * \return True if the vector can be remapped, false otherwise. */
+bool container_periodic_base::position_ok(double x,double y,double z) {
+	const double ak=fabs(z)/bz+1,yb=fabs(y)+ak*fabs(byz),aj=yb/by+1,
+		     xb=fabs(x)+ak*fabs(bxz)+aj*fabs(bxy);
+	return fabs(z)*zsp<max_block_offset&&yb*ysp<max_block_offset&&xb*xsp<max_block_offset;
+}
+
+/** Removes all of the periodic images, if any have been created, so that they
+ * will be created again when they are next needed. This is called when a
+ * particle is added, since the images would otherwise be out of date. The img
+ * entry of the first primary block, which isn't needed for anything else,
+ * records whether any images have been created. */
+void container_periodic_base::clear_images() {
+	char &made=img[nx*(ey+oy*ez)];
+	if(made==0) return;
+	for(int k=0,l=0;k<oz;k++) for(int j=0;j<oy;j++) {
+		bool image=k<ez||k>=wz||j<ey||j>=wy;
+		for(int i=0;i<nx;i++,l++) if(image) co[l]=img[l]=0;
+	}
+	made=0;
 }
 
 /** Increase memory for a particular region.
@@ -586,6 +655,9 @@ void container_periodic_base::create_side_image(int di,int dj,int dk) {
 	int fi=qua-quadiv*nx,fijk=fi+nx*(dj-ima*ny+oy*dk);
 	double dis=ima*bxy+quadiv*bx,switchx=di*boxx-ima*bxy-quadiv*bx,adis;
 
+	// Record that images have been created
+	img[nx*(ey+oy*ez)]=1;
+
 	// Left image computation
 	if((img[dijk]&1)==0) {
 		if(di>0) {
@@ -640,6 +712,9 @@ void container_periodic_base::create_vertical_image(int di,int dj,int dk) {
 	double disy=ima*byz+qjdiv*by,switchy=(dj-ey)*boxy-ima*byz-qjdiv*by;
 	double disx=ima*bxz+qjdiv*bxy+qidiv*bx,switchx=di*boxx-ima*bxz-qjdiv*bxy-qidiv*bx;
 	double switchx2,disxl,disxr,disx2,disxr2;
+
+	// Record that images have been created
+	img[nx*(ey+oy*ez)]=1;
 
 	if(di==0) {dijkl=dijk+nx-1;disxl=disx+bx;}
 	else {dijkl=dijk-1;disxl=disx;}

@@ -61,7 +61,7 @@ voronoicell_base::~voronoicell_base() {
 template<class vc_class>
 void voronoicell_base::check_memory_for_copy(vc_class &vc,voronoicell_base* vb) {
 	while(current_vertex_order<vb->current_vertex_order) add_memory_vorder(vc);
-	for(int i=0;i<current_vertex_order;i++) while(mem[i]<vb->mec[i]) add_memory(vc,i);
+	for(int i=0;i<vb->current_vertex_order;i++) while(mem[i]<vb->mec[i]) add_memory(vc,i);
 	while(current_vertices<vb->p) add_memory_vertices(vc);
 }
 
@@ -71,7 +71,8 @@ void voronoicell_base::check_memory_for_copy(vc_class &vc,voronoicell_base* vb) 
 void voronoicell_base::copy(voronoicell_base* vb) {
 	int i,j;
 	p=vb->p;up=0;
-	for(i=0;i<current_vertex_order;i++) {
+	for(i=vb->current_vertex_order;i<current_vertex_order;i++) mec[i]=0;
+	for(i=0;i<vb->current_vertex_order;i++) {
 		mec[i]=vb->mec[i];
 		for(j=0;j<mec[i]*(2*i+1);j++) mep[i][j]=vb->mep[i][j];
 		for(j=0;j<mec[i]*(2*i+1);j+=2*i+1) ed[mep[i][j+2*i]]=mep[i]+j;
@@ -442,11 +443,15 @@ void voronoicell_base::construct_relations() {
  * routine from .
  * \param[in,out] up */
 inline bool voronoicell_base::search_for_outside_edge(int &up) {
-	int i,lp,lw,*j=stackp2,sc2=stackp2-ds2;
+	int i,lp,lw,j=stackp2-ds2,sc2=stackp2-ds2;
 	double l;
+	if(stackp2==stacke2) add_memory_ds2();
 	*(stackp2++)=up;
-	while(j<stackp2) {
-		up=*(j++);
+
+	// Refer to the stack entries by index, since add_to_stack can move the
+	// stack to a new memory location
+	while(ds2+j<stackp2) {
+		up=ds2[j++];
 		for(i=0;i<nu[up];i++) {
 			lp=ed[up][i];
 			lw=m_test(lp,l);
@@ -535,7 +540,7 @@ bool voronoicell_base::definite_max(int &lp,int &ls,double &l,double &u,unsigned
 	// The point tp is marginal, so it will be necessary to do the
 	// flood-fill search. Mark the point tp and the point qp, and search
 	// any remaining neighbors of the point tp.
-	int *stackp=ds+1;
+	stackp=ds+1;
 	flip(lp);
 	flip(qp);
 	*ds=qp;
@@ -545,8 +550,8 @@ bool voronoicell_base::definite_max(int &lp,int &ls,double &l,double &u,unsigned
 		m_test(qp,q);
 		if(q>l-big_tol) {
 			if(stackp==stacke) add_memory_ds();
-			*(stackp++)=up;
-			flip(up);
+			*(stackp++)=qp;
+			flip(qp);
 		}
 		ts++;
 	}
@@ -645,7 +650,7 @@ bool voronoicell_base::definite_min(int &lp,int &us,double &l,double &u,unsigned
 	// The point tp is marginal, so it will be necessary to do the
 	// flood-fill search. Mark the point tp and the point qp, and search
 	// any remaining neighbors of the point tp.
-	int *stackp=ds+1;
+	stackp=ds+1;
 	flip(up);
 	flip(qp);
 	*ds=qp;
@@ -655,8 +660,8 @@ bool voronoicell_base::definite_min(int &lp,int &us,double &l,double &u,unsigned
 		m_test(qp,q);
 		if(q<u+big_tol) {
 			if(stackp==stacke) add_memory_ds();
-			*(stackp++)=lp;
-			flip(lp);
+			*(stackp++)=qp;
+			flip(qp);
 		}
 		ts++;
 	}
@@ -746,7 +751,7 @@ bool voronoicell_base::nplane(vc_class &vc,double x,double y,double z,double rsq
 	int op=p;
 
 	if(create_facet(vc,lp,ls,l,us,u,p_id)) return false;
-	int k=0;int xtra=0;
+	int k=0;
 	while(xse+k<stackp3) {
 		lp=xse[k++];
 		uw=m_test(lp,l);
@@ -776,7 +781,6 @@ bool voronoicell_base::nplane(vc_class &vc,double x,double y,double z,double rsq
 				if(create_facet(vc,lp,ls,l,us,u,p_id)) return false;
 			}
 		}
-		xtra++;
 	}
 
 	// Reset back pointers on extra search stack
@@ -814,7 +818,7 @@ bool voronoicell_base::nplane(vc_class &vc,double x,double y,double z,double rsq
 			qp=*edp;
 			if(qp!=-1&&ed[qp][nu[qp]]!=-1) {
 				if(stackp==stacke) {
-					int dis=stackp-dsp;
+					int dis=dsp-ds;
 					add_memory_ds();
 					dsp=ds+dis;
 				}
@@ -1473,12 +1477,12 @@ template<class vc_class>
 bool voronoicell_base::delete_connection(vc_class &vc,int j,int k,bool hand) {
 	int q=hand?k:cycle_up(k,j);
 	int i=nu[j]-1,l,*edp,*edd,m;
-#if VOROPP_VERBOSE >=1
 	if(i<1) {
+#if VOROPP_VERBOSE >=1
 		fputs("Zero order vertex formed\n",stderr);
+#endif
 		return false;
 	}
-#endif
 	if(mec[i]==mem[i]) add_memory(vc,i);
 	vc.n_set_aux1(i);
 	for(l=0;l<q;l++) vc.n_copy_aux1(j,l);
@@ -1939,15 +1943,19 @@ double voronoicell_base::total_edge_distance() {
  * \param[in] fp a file handle to write to. */
 void voronoicell_base::draw_pov(double x,double y,double z,FILE* fp) {
 	int i,j,k;double *ptsp=pts,*pt2;
+
+	// The vertex positions are printed into strings first, so that edges of
+	// zero length can be skipped. Each %g conversion uses at most 13
+	// characters, so the buffers can't overflow.
 	char posbuf1[128],posbuf2[128];
 	for(i=0;i<p;i++,ptsp+=4) {
-		sprintf(posbuf1,"%g,%g,%g",x+*ptsp*0.5,y+ptsp[1]*0.5,z+ptsp[2]*0.5);
+		snprintf(posbuf1,128,"%g,%g,%g",x+*ptsp*0.5,y+ptsp[1]*0.5,z+ptsp[2]*0.5);
 		fprintf(fp,"sphere{<%s>,r}\n",posbuf1);
 		for(j=0;j<nu[i];j++) {
 			k=ed[i][j];
 			if(k<i) {
 				pt2=pts+(k<<2);
-				sprintf(posbuf2,"%g,%g,%g",x+*pt2*0.5,y+0.5*pt2[1],z+0.5*pt2[2]);
+				snprintf(posbuf2,128,"%g,%g,%g",x+*pt2*0.5,y+0.5*pt2[1],z+0.5*pt2[2]);
 				if(strcmp(posbuf1,posbuf2)!=0) fprintf(fp,"cylinder{<%s>,<%s>,r}\n",posbuf1,posbuf2);
 			}
 		}
@@ -2133,7 +2141,10 @@ inline void voronoicell_base::normals_search(std::vector<double> &v,int i,int j,
 
 				// Test to see if this vector product of the
 				// two edges is above the tolerance
-				if(wmag>tol) {
+				// Since wmag is a fourth power of length, it
+				// is compared with tol multiplied by the
+				// squared length of the first edge.
+				if(wmag>tol*(ux*ux+uy*uy+uz*uz)) {
 
 					// Construct the normal vector and print it
 					wmag=1/sqrt(wmag);
@@ -2686,7 +2697,7 @@ void voronoicell_base::print_edges() {
 		printf("%d %d  ",i,nu[i]);
 		for(j=0;j<nu[i];j++) printf(" %d",ed[i][j]);
 		printf("  ");
-		while(j<(nu[i]<<1)) printf(" %d",ed[i][j]);
+		while(j<(nu[i]<<1)) printf(" %d",ed[i][j++]);
 		printf("   %d",ed[i][j]);
 		print_edges_neighbors(i);
 		printf("  %g %g %g %p",*ptsp,ptsp[1],ptsp[2],(void*) ed[i]);

@@ -179,8 +179,10 @@ class container_periodic_base : public unitcell, public voro_base {
 		void check_compartmentalized();
 	protected:
 		void add_particle_memory(int i);
-		void put_locate_block(int &ijk,double &x,double &y,double &z);
-		void put_locate_block(int &ijk,double &x,double &y,double &z,int &ai,int &aj,int &ak);
+		void clear_images();
+		bool position_ok(double x,double y,double z);
+		bool put_locate_block(int &ijk,double &x,double &y,double &z);
+		bool put_locate_block(int &ijk,double &x,double &y,double &z,int &ai,int &aj,int &ak);
 		/** Creates particles within an image block by copying them
 		 * from the primary domain and shifting them. If the given
 		 * block is aligned with the primary domain in the z-direction,
@@ -201,7 +203,7 @@ class container_periodic_base : public unitcell, public voro_base {
 		void create_side_image(int di,int dj,int dk);
 		void create_vertical_image(int di,int dj,int dk);
 		void put_image(int reg,int fijk,int l,double dx,double dy,double dz);
-		inline void remap(int &ai,int &aj,int &ak,int &ci,int &cj,int &ck,double &x,double &y,double &z,int &ijk);
+		inline bool remap(int &ai,int &aj,int &ak,int &ci,int &cj,int &ck,double &x,double &y,double &z,int &ijk);
 };
 
 /** \brief Extension of the container_periodic_base class for computing regular
@@ -413,12 +415,16 @@ class container_periodic : public container_periodic_base, public radius_mono {
 		template<class v_cell>
 		inline bool compute_ghost_cell(v_cell &c,double x,double y,double z) {
 			int ijk;
-			put_locate_block(ijk,x,y,z);
-			double *pp=p[ijk]+3*co[ijk]++;
-			*(pp++)=x;*(pp++)=y;*(pp++)=z;
-			bool q=compute_cell(c,ijk,co[ijk]-1);
-			co[ijk]--;
-			return q;
+			if(!put_locate_block(ijk,x,y,z)) return false;
+
+			// Store the ghost particle in the next free slot,
+			// but don't add it to the particle count. This means
+			// that it isn't copied into any periodic images that
+			// are created during the computation. Its own images
+			// are already accounted for by the unit Voronoi cell.
+			double *pp=p[ijk]+3*co[ijk];
+			*(pp++)=x;*(pp++)=y;*pp=z;
+			return compute_cell(c,ijk,co[ijk]);
 		}
 	private:
 		voro_compute<container_periodic> vc;
@@ -634,12 +640,18 @@ class container_periodic_poly : public container_periodic_base, public radius_po
 		template<class v_cell>
 		inline bool compute_ghost_cell(v_cell &c,double x,double y,double z,double r) {
 			int ijk;
-			put_locate_block(ijk,x,y,z);
-			double *pp=p[ijk]+4*co[ijk]++,tm=max_radius;
+			if(!put_locate_block(ijk,x,y,z)) return false;
+
+			// Store the ghost particle in the next free slot,
+			// but don't add it to the particle count. This means
+			// that it isn't copied into any periodic images that
+			// are created during the computation. Its own images
+			// are already accounted for by the unit Voronoi cell.
+			double *pp=p[ijk]+4*co[ijk],tm=max_radius;
 			*(pp++)=x;*(pp++)=y;*(pp++)=z;*pp=r;
 			if(r>max_radius) max_radius=r;
-			bool q=compute_cell(c,ijk,co[ijk]-1);
-			co[ijk]--;max_radius=tm;
+			bool q=compute_cell(c,ijk,co[ijk]);
+			max_radius=tm;
 			return q;
 		}
 		void print_custom(const char *format,FILE *fp=stdout);

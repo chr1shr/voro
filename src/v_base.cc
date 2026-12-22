@@ -9,6 +9,7 @@
 
 #include "v_base.hh"
 #include "config.hh"
+#include "common.hh"
 
 namespace voro {
 
@@ -28,6 +29,13 @@ voro_base::voro_base(int nx_,int ny_,int nz_,double boxx_,double boxy_,double bo
 	int i,j,k,lx,ly,lz,q;
 	unsigned int f,*e=const_cast<unsigned int*> (wl);
 	double xlo,ylo,zlo,xhi,yhi,zhi,minr,*radp=mrad;
+
+	// Check that the grid of blocks is valid. The total number of blocks is
+	// tested in floating point, since the integer product could overflow.
+	if(nx<1||ny<1||nz<1) voro_fatal_error("The number of blocks in each direction must be at least one",VOROPP_INTERNAL_ERROR);
+	if(double(nx)*double(ny)*double(nz)>double(max_blocks))
+		voro_fatal_error("The total number of blocks exceeds the maximum allowed",VOROPP_MEMORY_ERROR);
+
 	for(zlo=0,zhi=zstep,lz=0;lz<wl_hgrid;zlo=zhi,zhi+=zstep,lz++) {
 		for(ylo=0,yhi=ystep,ly=0;ly<wl_hgrid;ylo=yhi,yhi+=ystep,ly++) {
 			for(xlo=0,xhi=xstep,lx=0;lx<wl_hgrid;xlo=xhi,xhi+=xstep,lx++) {

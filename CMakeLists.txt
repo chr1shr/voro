@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(voro++ VERSION 0.4.7 LANGUAGES CXX)
+project(voro++ VERSION 0.5.0 LANGUAGES CXX)
 set(SOVERSION "0")
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CXX_FLAGS)

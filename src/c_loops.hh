@@ -61,7 +61,7 @@ class particle_order {
 		 * \param[in] q the position within the block where the
 		 * 		particle was placed. */
 		inline void add(int ijk,int q) {
-			if(op==o+size) add_ordering_memory();
+			if(op==o+(size<<1)) add_ordering_memory();
 			*(op++)=ijk;*(op++)=q;
 		}
 	private:

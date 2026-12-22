@@ -58,7 +58,7 @@ int main() {
 	container con(-1,1,-1,1,-1,1,5,5,5,false,false,false,8);
 
 	// Create the L-shape wall class and add it to the container
-	wall_l_shape(wls);
+	wall_l_shape wls;
 	con.add_wall(wls);
 
 	// Add particles, making sure not to place any outside of the L-shape 

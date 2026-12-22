@@ -12,6 +12,13 @@
 
 #include <limits>
 
+/** The version of Voro++, as a string and as separate numbers, so that other
+ * programs can check which version they are compiled against. */
+#define VOROPP_VERSION "0.5.0"
+#define VOROPP_VERSION_MAJOR 0
+#define VOROPP_VERSION_MINOR 5
+#define VOROPP_VERSION_PATCH 0
+
 namespace voro {
 
 // These constants set the initial memory allocation for the Voronoi cell
@@ -82,6 +89,15 @@ const double tolerance=10.*std::numeric_limits<double>::epsilon();
 const double big_tolerance_fac=20.;
 
 const double default_length=1000.;
+
+/** Particle positions are rejected if they are not finite, or if they lie
+ * further than this number of blocks outside the container, since the block
+ * indices would otherwise overflow the integer type. */
+const double max_block_offset=1073741824.;
+
+/** The maximum total number of blocks in a container. The block arrays are
+ * indexed with the int type, so the total must stay below the largest int. */
+const int max_blocks=1<<30;
 
 /** A large number that is used in the computation. */
 const double large_number=std::numeric_limits<double>::max();

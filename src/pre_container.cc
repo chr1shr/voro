@@ -51,15 +51,25 @@ pre_container_base::~pre_container_base() {
 	delete [] pre_id;
 }
 
+/** Converts a guessed number of blocks to an integer, limiting it to the range
+ * from 1 to 2^24, so that a container with a zero or extremely small side
+ * length can't cause an integer overflow.
+ * \param[in] f the guessed number of blocks.
+ * \return The number of blocks to use. */
+static int guess_blocks(double f) {
+	if(!(f>=1)) return 1;
+	return f<16777216.?int(f):16777216;
+}
+
 /** Makes a guess at the optimal grid of blocks to use, computing in
  * a way that
  * \param[out] (nx,ny,nz) the number of blocks to use. */
 void pre_container_base::guess_optimal(int &nx,int &ny,int &nz) {
 	double dx=bx-ax,dy=by-ay,dz=bz-az;
 	double ilscale=pow(total_particles()/(optimal_particles*dx*dy*dz),1/3.0);
-	nx=int(dx*ilscale+1);
-	ny=int(dy*ilscale+1);
-	nz=int(dz*ilscale+1);
+	nx=guess_blocks(dx*ilscale+1);
+	ny=guess_blocks(dy*ilscale+1);
+	nz=guess_blocks(dz*ilscale+1);
 }
 
 /** Stores a particle ID and position, allocating a new memory chunk if

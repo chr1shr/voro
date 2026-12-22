@@ -15,6 +15,18 @@
 
 namespace voro {
 
+/** Computes the number of blocks in the search mask, checking that the result
+ * and the queue size will fit in an int.
+ * \param[in] (hx,hy,hz) the dimensions of the mask.
+ * \return The number of blocks in the mask. */
+static int mask_size(int hx,int hy,int hz) {
+	const double m=double(hx)*double(hy)*double(hz),
+		     q=3*(3+double(hx)*double(hy)+double(hz)*(double(hx)+double(hy))),
+		     big=std::numeric_limits<int>::max();
+	if(m>big||q>big) voro_fatal_error("The number of blocks is too large for the Voronoi cell search",VOROPP_MEMORY_ERROR);
+	return hx*hy*hz;
+}
+
 /** The class constructor initializes constants from the container class, and
  * sets up the mask and queue used for Voronoi computations.
  * \param[in] con_ a reference to the container class to use.
@@ -23,7 +35,7 @@ template<class c_class>
 voro_compute<c_class>::voro_compute(c_class &con_,int hx_,int hy_,int hz_) :
 	con(con_), boxx(con_.boxx), boxy(con_.boxy), boxz(con_.boxz),
 	xsp(con_.xsp), ysp(con_.ysp), zsp(con_.zsp),
-	hx(hx_), hy(hy_), hz(hz_), hxy(hx_*hy_), hxyz(hxy*hz_), ps(con_.ps),
+	hx(hx_), hy(hy_), hz(hz_), hxy(hx_*hy_), hxyz(mask_size(hx_,hy_,hz_)), ps(con_.ps),
 	id(con_.id), p(con_.p), co(con_.co), bxsq(boxx*boxx+boxy*boxy+boxz*boxz),
 	mv(0), qu_size(3*(3+hxy+hz*(hx+hy))), wl(con_.wl), mrad(con_.mrad),
 	mask(new unsigned int[hxyz]), qu(new int[qu_size]), qu_l(qu+qu_size) {

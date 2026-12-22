@@ -58,7 +58,7 @@ int main() {
 			false,false,false,8);
 
 	// Create the "initial shape" wall class and add it to the container
-	wall_initial_shape(wis);
+	wall_initial_shape wis;
 	con.add_wall(wis);
 
 	// Import the irregular particle packing

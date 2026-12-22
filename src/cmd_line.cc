@@ -7,7 +7,10 @@
 /** \file cmd_line.cc
  * \brief Source code for the command-line utility. */
 
+#include <climits>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 
 #include "voro++.hh"
 using namespace voro;
@@ -24,7 +27,7 @@ const int max_regions=16777216;
 
 // This message gets displayed if the user requests the help flag
 void help_message() {
-	puts("Voro++ version 0.4.7, by Chris H. Rycroft (UC Berkeley/LBL)\n\n"
+	puts("Voro++ version " VOROPP_VERSION ", by Chris H. Rycroft (UC Berkeley/LBL)\n\n"
 	     "Syntax: voro++ [options] <x_min> <x_max> <y_min>\n"
 	     "               <y_max> <z_min> <z_max> <filename>\n\n"
 	     "By default, the utility reads in the input file of particle IDs and positions,\n"
@@ -111,13 +114,39 @@ void custom_output_message() {
 
 // Ths message is displayed if the user requests version information
 void version_message() {
-	puts("Voro++ version 0.4.7 (December 19th 2026)");
+	puts("Voro++ version " VOROPP_VERSION " (December 22nd 2026)");
 }
 
 // Prints an error message. This is called when the program is unable to make
 // sense of the command-line options.
 void error_message() {
 	fputs("voro++: Unrecognized command-line options; type \"voro++ -h\" for more\ninformation.\n",stderr);
+}
+
+// Reads a floating point number from a command-line argument. The program exits
+// with an error if the argument isn't a finite number.
+double read_double(const char *s,wall_list &wl) {
+	char *e;
+	double v=strtod(s,&e);
+	if(e==s||*e!='\0'||!(v>=-large_number&&v<=large_number)) {
+		fprintf(stderr,"voro++: Can't read \"%s\" as a finite number\n",s);
+		wl.deallocate();
+		exit(VOROPP_CMD_LINE_ERROR);
+	}
+	return v;
+}
+
+// Reads an integer from a command-line argument. The program exits with an
+// error if the argument isn't an integer that fits in the int type.
+int read_int(const char *s,wall_list &wl) {
+	char *e;
+	long v=strtol(s,&e,10);
+	if(e==s||*e!='\0'||v<INT_MIN||v>INT_MAX) {
+		fprintf(stderr,"voro++: Can't read \"%s\" as an integer\n",s);
+		wl.deallocate();
+		exit(VOROPP_CMD_LINE_ERROR);
+	}
+	return int(v);
 }
 
 // Carries out the Voronoi computation and outputs the results to the requested
@@ -220,9 +249,10 @@ int main(int argc,char **argv) {
 				return VOROPP_CMD_LINE_ERROR;
 			}
 			bm=length_scale;
-			i++;ls=atof(argv[i]);
+			i++;ls=read_double(argv[i],wl);
 		} else if(strcmp(argv[i],"-m")==0) {
-			i++;init_mem=atoi(argv[i]);
+			if(i>=argc-8) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
+			i++;init_mem=read_int(argv[i],wl);
 		} else if(strcmp(argv[i],"-n")==0) {
 			if(i>=argc-10) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
 			if(bm!=none) {
@@ -232,11 +262,11 @@ int main(int argc,char **argv) {
 			}
 			bm=specified;
 			i++;
-			nx=atoi(argv[i++]);
-			ny=atoi(argv[i++]);
-			nz=atoi(argv[i]);
+			nx=read_int(argv[i++],wl);
+			ny=read_int(argv[i++],wl);
+			nz=read_int(argv[i],wl);
 			if(nx<=0||ny<=0||nz<=0) {
-				fputs("voro++: Computational grid specified with -n must be greater than one\n"
+				fputs("voro++: Computational grid specified with -n must be at least one\n"
 				      "in each direction\n",stderr);
 				wl.deallocate();
 				return VOROPP_CMD_LINE_ERROR;
@@ -262,9 +292,9 @@ int main(int argc,char **argv) {
 		} else if(strcmp(argv[i],"-wb")==0) {
 			if(i>=argc-13) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
 			i++;
-			double w0=atof(argv[i++]),w1=atof(argv[i++]);
-			double w2=atof(argv[i++]),w3=atof(argv[i++]);
-			double w4=atof(argv[i++]),w5=atof(argv[i]);
+			double w0=read_double(argv[i++],wl),w1=read_double(argv[i++],wl);
+			double w2=read_double(argv[i++],wl),w3=read_double(argv[i++],wl);
+			double w4=read_double(argv[i++],wl),w5=read_double(argv[i],wl);
 			wl.add_wall(new wall_plane(-1,0,0,-w0,j));j--;
 			wl.add_wall(new wall_plane(1,0,0,w1,j));j--;
 			wl.add_wall(new wall_plane(0,-1,0,-w2,j));j--;
@@ -274,33 +304,33 @@ int main(int argc,char **argv) {
 		} else if(strcmp(argv[i],"-ws")==0) {
 			if(i>=argc-11) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
 			i++;
-			double w0=atof(argv[i++]),w1=atof(argv[i++]);
-			double w2=atof(argv[i++]),w3=atof(argv[i]);
+			double w0=read_double(argv[i++],wl),w1=read_double(argv[i++],wl);
+			double w2=read_double(argv[i++],wl),w3=read_double(argv[i],wl);
 			wl.add_wall(new wall_sphere(w0,w1,w2,w3,j));
 			j--;
 		} else if(strcmp(argv[i],"-wp")==0) {
 			if(i>=argc-11) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
 			i++;
-			double w0=atof(argv[i++]),w1=atof(argv[i++]);
-			double w2=atof(argv[i++]),w3=atof(argv[i]);
+			double w0=read_double(argv[i++],wl),w1=read_double(argv[i++],wl);
+			double w2=read_double(argv[i++],wl),w3=read_double(argv[i],wl);
 			wl.add_wall(new wall_plane(w0,w1,w2,w3,j));
 			j--;
 		} else if(strcmp(argv[i],"-wc")==0) {
 			if(i>=argc-14) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
 			i++;
-			double w0=atof(argv[i++]),w1=atof(argv[i++]);
-			double w2=atof(argv[i++]),w3=atof(argv[i++]);
-			double w4=atof(argv[i++]),w5=atof(argv[i++]);
-			double w6=atof(argv[i]);
+			double w0=read_double(argv[i++],wl),w1=read_double(argv[i++],wl);
+			double w2=read_double(argv[i++],wl),w3=read_double(argv[i++],wl);
+			double w4=read_double(argv[i++],wl),w5=read_double(argv[i++],wl);
+			double w6=read_double(argv[i],wl);
 			wl.add_wall(new wall_cylinder(w0,w1,w2,w3,w4,w5,w6,j));
 			j--;
 		} else if(strcmp(argv[i],"-wo")==0) {
 			if(i>=argc-14) {error_message();wl.deallocate();return VOROPP_CMD_LINE_ERROR;}
 			i++;
-			double w0=atof(argv[i++]),w1=atof(argv[i++]);
-			double w2=atof(argv[i++]),w3=atof(argv[i++]);
-			double w4=atof(argv[i++]),w5=atof(argv[i++]);
-			double w6=atof(argv[i]);
+			double w0=read_double(argv[i++],wl),w1=read_double(argv[i++],wl);
+			double w2=read_double(argv[i++],wl),w3=read_double(argv[i++],wl);
+			double w4=read_double(argv[i++],wl),w5=read_double(argv[i++],wl);
+			double w6=read_double(argv[i],wl);
 			wl.add_wall(new wall_cone(w0,w1,w2,w3,w4,w5,w6,j));
 			j--;
 		} else if(strcmp(argv[i],"-y")==0) {
@@ -317,37 +347,39 @@ int main(int argc,char **argv) {
 		i++;
 	}
 
-	// Check the memory guess is positive
-	if(init_mem<=0) {
-		fputs("voro++: The memory allocation must be positive\n",stderr);
+	// Check the memory guess is positive, and not so large that the
+	// allocation for a block could overflow
+	if(init_mem<=0||init_mem>max_particle_memory) {
+		fprintf(stderr,"voro++: The memory allocation must be between 1 and %d\n",max_particle_memory);
 		wl.deallocate();
 		return VOROPP_CMD_LINE_ERROR;
 	}
 
 	// Read in the dimensions of the test box, and estimate the number of
 	// boxes to divide the region up into
-	double ax=atof(argv[i]),bx=atof(argv[i+1]);
-	double ay=atof(argv[i+2]),by=atof(argv[i+3]);
-	double az=atof(argv[i+4]),bz=atof(argv[i+5]);
+	double ax=read_double(argv[i],wl),bx=read_double(argv[i+1],wl);
+	double ay=read_double(argv[i+2],wl),by=read_double(argv[i+3],wl);
+	double az=read_double(argv[i+4],wl),bz=read_double(argv[i+5],wl);
 
 	// Check that for each coordinate, the minimum value is smaller
 	// than the maximum value
-	if(bx<ax) {
-		fputs("voro++: Minimum x coordinate exceeds maximum x coordinate\n",stderr);
+	if(!(ax<bx)) {
+		fputs("voro++: Minimum x coordinate must be less than maximum x coordinate\n",stderr);
 		wl.deallocate();
 		return VOROPP_CMD_LINE_ERROR;
 	}
-	if(by<ay) {
-		fputs("voro++: Minimum y coordinate exceeds maximum y coordinate\n",stderr);
+	if(!(ay<by)) {
+		fputs("voro++: Minimum y coordinate must be less than maximum y coordinate\n",stderr);
 		wl.deallocate();
 		return VOROPP_CMD_LINE_ERROR;
 	}
-	if(bz<az) {
-		fputs("voro++: Minimum z coordinate exceeds maximum z coordinate\n",stderr);
+	if(!(az<bz)) {
+		fputs("voro++: Minimum z coordinate must be less than maximum z coordinate\n",stderr);
 		wl.deallocate();
 		return VOROPP_CMD_LINE_ERROR;
 	}
 
+	double nxf,nyf,nzf;
 	if(bm==none) {
 		if(polydisperse) {
 			pconp=new pre_container_poly(ax,bx,ay,by,az,bz,xperiodic,yperiodic,zperiodic);
@@ -358,8 +390,8 @@ int main(int argc,char **argv) {
 			pcon->import(argv[i+6]);
 			pcon->guess_optimal(nx,ny,nz);
 		}
+		nxf=nx;nyf=ny;nzf=nz;
 	} else {
-		double nxf,nyf,nzf;
 		if(bm==length_scale) {
 
 			// Check that the length scale is positive and
@@ -378,24 +410,23 @@ int main(int argc,char **argv) {
 			nxf=(bx-ax)*ls+1;
 			nyf=(by-ay)*ls+1;
 			nzf=(bz-az)*ls+1;
-
-			nx=int(nxf);ny=int(nyf);nz=int(nzf);
 		} else {
 			nxf=nx;nyf=ny;nzf=nz;
 		}
-
-		// Compute the number regions based on the length scale
-		// provided. If the total number exceeds a cutoff then bail
-		// out, to prevent making a massive memory allocation. Do this
-		// test using floating point numbers, since huge integers could
-		// potentially wrap around to negative values.
-		if(nxf*nyf*nzf>max_regions) {
-			fprintf(stderr,"voro++: Number of computational blocks exceeds the maximum allowed of %d.\n"
-				       "Either increase the particle length scale, or recompile with an increased\nmaximum.",max_regions);
-			wl.deallocate();
-			return VOROPP_MEMORY_ERROR;
-		}
 	}
+
+	// If the total number of blocks exceeds a cutoff then bail out, to
+	// prevent making a massive memory allocation. Do this test using floating
+	// point numbers, since huge integers could potentially wrap around to
+	// negative values.
+	if(nxf*nyf*nzf>max_regions) {
+		fprintf(stderr,"voro++: Number of computational blocks exceeds the maximum allowed of %d.\n"
+			       "Either increase the particle length scale, or recompile with an increased\nmaximum.\n",max_regions);
+		delete pcon;delete pconp;
+		wl.deallocate();
+		return VOROPP_MEMORY_ERROR;
+	}
+	nx=int(nxf);ny=int(nyf);nz=int(nzf);
 
 	// Check that the output filename is a sensible length
 	int flen=strlen(argv[i+6]);
@@ -406,22 +437,17 @@ int main(int argc,char **argv) {
 	}
 
 	// Open files for output
-	char *buffer=new char[flen+7];
-	sprintf(buffer,"%s.vol",argv[i+6]);
-	FILE *outfile=safe_fopen(buffer,"w"),*gnu_file,*povp_file,*povv_file;
+	const std::string fn(argv[i+6]);
+	FILE *outfile=safe_fopen((fn+".vol").c_str(),"w"),*gnu_file,*povp_file,*povv_file;
 	if(gnuplot_output) {
-		sprintf(buffer,"%s.gnu",argv[i+6]);
-		gnu_file=safe_fopen(buffer,"w");
+		gnu_file=safe_fopen((fn+".gnu").c_str(),"w");
 	} else gnu_file=NULL;
 	if(povp_output) {
-		sprintf(buffer,"%s_p.pov",argv[i+6]);
-		povp_file=safe_fopen(buffer,"w");
+		povp_file=safe_fopen((fn+"_p.pov").c_str(),"w");
 	} else povp_file=NULL;
 	if(povv_output) {
-		sprintf(buffer,"%s_v.pov",argv[i+6]);
-		povv_file=safe_fopen(buffer,"w");
+		povv_file=safe_fopen((fn+"_v.pov").c_str(),"w");
 	} else povv_file=NULL;
-	delete [] buffer;
 
 	const char *c_str=(custom_output==0?(polydisperse?"%i %q %v %r":"%i %q %v"):argv[custom_output]);
 

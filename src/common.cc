@@ -11,14 +11,6 @@
 
 namespace voro {
 
-void check_duplicate(int n,double x,double y,double z,int id,double *qp) {
-	double dx=*qp-x,dy=qp[1]-y,dz=qp[2]-z;
-	if(dx*dx+dy*dy+dz*dz<1e-10) {
-		printf("Duplicate: %d (%g,%g,%g) matches %d (%g,%g,%g)\n",n,x,y,z,id,*qp,qp[1],qp[2]);
-		exit(1);
-	}
-}
-
 /** \brief Function for printing fatal error messages and exiting.
  *
  * Function for printing fatal error messages and exiting.
@@ -66,6 +58,7 @@ FILE* safe_fopen(const char *filename,const char *mode) {
  * \param[in] fp the file stream to print to. */
 void voro_print_vector(std::vector<int> &v,FILE *fp) {
 	int k=0,s=v.size();
+	if(s==0) return;
 	while(k+4<s) {
 		fprintf(fp,"%d %d %d %d ",v[k],v[k+1],v[k+2],v[k+3]);
 		k+=4;
@@ -86,6 +79,7 @@ void voro_print_vector(std::vector<int> &v,FILE *fp) {
  * \param[in] fp the file stream to print to. */
 void voro_print_vector(std::vector<double> &v,FILE *fp) {
 	int k=0,s=v.size();
+	if(s==0) return;
 	while(k+4<s) {
 		fprintf(fp,"%g %g %g %g ",v[k],v[k+1],v[k+2],v[k+3]);
 		k+=4;

@@ -28,6 +28,12 @@ unitcell::unitcell(double bx_,double bxy_,double by_,double bxz_,double byz_,dou
 	unit_voro(max_unit_voro_shells*max_unit_voro_shells*4*(bx*bx+by*by+bz*bz)) {
 	int i,j,l=1;
 
+	// Check that the vectors are finite, and that the domain has a positive
+	// size in each direction. The test is written so that NaN fails it.
+	if(!(bx>0&&bx<=large_number&&by>0&&by<=large_number&&bz>0&&bz<=large_number
+	     &&fabs(bxy)<=large_number&&fabs(bxz)<=large_number&&fabs(byz)<=large_number))
+		voro_fatal_error("The periodic domain vectors must be finite, and bx, by, and bz must be positive",VOROPP_INTERNAL_ERROR);
+
 	// Initialize the Voronoi cell to be a very large rectangular box
 	const double ucx=max_unit_voro_shells*bx,ucy=max_unit_voro_shells*by,ucz=max_unit_voro_shells*bz;
 	unit_voro.init(-ucx,ucx,-ucy,ucy,-ucz,ucz);
@@ -211,7 +217,7 @@ void unitcell::draw_domain_gnuplot(FILE *fp) {
 /** Draws the periodic domain in POV-Ray format.
  * \param[in] fp the file handle to write to. */
 void unitcell::draw_domain_pov(FILE *fp) {
-	fprintf(fp,"cylinder{0,0,0>,<%g,0,0>,rr}\n"
+	fprintf(fp,"cylinder{<0,0,0>,<%g,0,0>,rr}\n"
 		   "cylinder{<%g,%g,0>,<%g,%g,0>,rr}\n",bx,bxy,by,bx+bxy,by);
 	fprintf(fp,"cylinder{<%g,%g,%g>,<%g,%g,%g>,rr}\n"
 		   "cylinder{<%g,%g,%g>,<%g,%g,%g>,rr}\n",bxz,byz,bz,bx+bxz,byz,bz,bxy+bxz,by+byz,bz,bx+bxy+bxz,by+byz,bz);
