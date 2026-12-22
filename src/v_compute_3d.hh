@@ -136,6 +136,7 @@ class voro_compute_3d {
         inline void scan_bits_mask_add(unsigned int q,unsigned int *mijk,int ei,int ej,int ek,int *&qu_e);
         inline void scan_all(int ijk,double x,double y,double z,int di,int dj,int dk,particle_record_3d &w,double &mrs);
         void add_list_memory(int*& qu_s,int*& qu_e);
+        static int mask_area(int hx_,int hy_,int hz_);
         /** Resets the mask in cases where the mask counter wraps
          * around. */
         inline void reset_mask() {

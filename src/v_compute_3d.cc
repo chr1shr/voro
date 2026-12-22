@@ -4,6 +4,8 @@
 /** \file v_compute_3d.cc
  * \brief Function implementantions for the voro_compute_3d template. */
 
+#include <climits>
+
 #include "worklist_3d.hh"
 #include "v_compute_3d.hh"
 #include "rad_option.hh"
@@ -20,11 +22,26 @@ template<class c_class>
 voro_compute_3d<c_class>::voro_compute_3d(c_class &con_,int hx_,int hy_,int hz_) :
     con(con_), boxx(con_.boxx), boxy(con_.boxy), boxz(con_.boxz),
     xsp(con_.xsp), ysp(con_.ysp), zsp(con_.zsp),
-    hx(hx_), hy(hy_), hz(hz_), hxy(hx_*hy_), hxyz(hxy*hz_), ps(con_.ps),
+    hx(hx_), hy(hy_), hz(hz_), hxy(mask_area(hx_,hy_,hz_)), hxyz(hxy*hz_), ps(con_.ps),
     id(con_.id), p(con_.p), co(con_.co), bxsq(boxx*boxx+boxy*boxy+boxz*boxz),
     mv(0), qu_size(3*(3+hxy+hz*(hx+hy))), wl(con_.wl), mrad(con_.mrad),
     mask(new unsigned int[hxyz]), qu(new int[qu_size]), qu_l(qu+qu_size) {
     reset_mask();
+}
+
+/** Checks that the total size of the search mask and the initial size of the
+ * queue fit in an int, stopping with a fatal error if they do not. The mask
+ * can be larger than the container grid, since it covers two periodic images
+ * in each periodic direction. The sizes are computed in floating point for the
+ * check, so that they cannot overflow.
+ * \param[in] (hx_,hy_,hz_) the size of the mask in the x, y, and z directions.
+ * \return The size of a layer of the mask in the xy plane. */
+template<class c_class>
+int voro_compute_3d<c_class>::mask_area(int hx_,int hy_,int hz_) {
+    const double mx=hx_,my=hy_,mz=hz_;
+    if(mx*my*mz>double(INT_MAX)||3*(3+mx*my+mz*(mx+my))>double(INT_MAX))
+        voro_fatal_error("The search mask for a periodic container with this many blocks is too large",VOROPP_MEMORY_ERROR);
+    return hx_*hy_;
 }
 
 /** Scans all of the particles within a block to see if any of them have a
