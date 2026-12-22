@@ -5,7 +5,7 @@
 # Date   : August 30th 2011
 
 # Tell make that these are phony targets
-.PHONY: all help clean install uninstall
+.PHONY: all help check clean install uninstall
 
 include config.mk
 
@@ -13,6 +13,11 @@ include config.mk
 all:
 	$(MAKE) -C src
 	$(MAKE) -C examples
+
+# Build the library and run the regression tests
+check:
+	$(MAKE) -C src
+	$(MAKE) -C tests check
 
 # Build the help files (with Doxygen)
 help:
@@ -22,6 +27,7 @@ help:
 clean:
 	$(MAKE) -C src clean
 	$(MAKE) -C examples clean
+	$(MAKE) -C tests clean
 
 # Install the executable, man page, and shared library
 install:
