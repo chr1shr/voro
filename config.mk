@@ -10,6 +10,9 @@
 # C++ compiler
 CXX?=g++
 
+# Archiver
+AR?=ar
+
 # Flags for the C++ compiler
 CFLAGS+=-Wall -ansi -pedantic -O3
 
