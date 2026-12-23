@@ -51,6 +51,10 @@ Version 1.0 (...)
   when a cell has more than 256 vertices on a plane, which could occur in
   ordinary calculations; a use-after-free in search_for_outside_edge; and an
   out-of-bounds read when copying cells
+* Made repeated tests of a vertex against a cutting plane always agree in 3D.
+  With some compiler options, such as -ffp-contract=fast with clang, inlined
+  copies of the test could round differently, which could cause invalid memory
+  accesses for nearly regular arrangements of particles.
 * Fixed an infinite loop in the subset iterators when no particle lies in the
   region, and made the iterators handle negative offsets
 * Fixed crashes when a container is used without OpenMP, or with fewer threads

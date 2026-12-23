@@ -22,7 +22,7 @@ voronoicell_base_3d::voronoicell_base_3d(double max_len_sq) :
     current_xsearch_size(init_xsearch_size),
     ed(new int*[current_vertices]), nu(new int[current_vertices]),
     pts(new double[current_vertices*3]), tol(tolerance*max_len_sq),
-    tol_cu(tol*sqrt(tol)), big_tol(big_tolerance_fac*tol),
+    tol_len(2*tolerance*sqrt(max_len_sq)), tol_cu(tol*sqrt(tol)), big_tol(big_tolerance_fac*tol),
     mem(new int[current_vertex_order]), mec(new int[current_vertex_order]),
     mep(new int*[current_vertex_order]), ds(new int[current_delete_size]),
     stacke(ds+current_delete_size), ds2(new int[current_delete2_size]),
@@ -690,6 +690,7 @@ bool voronoicell_base_3d::nplane(vc_class &vc,double x,double y,double z,double 
 
     // Initialize the safe testing routine
     px=x;py=y;pz=z;prsq=rsq;
+    ptol=tol+tol_len*(fabs(x)+fabs(y)+fabs(z));
 
     uw=m_test(up,u);
     if(uw==2) {
@@ -1919,13 +1920,49 @@ inline void voronoicell_base_3d::reset_edges() {
 */
 
 /** Checks to see if a given vertex is inside, outside or within the test
- * plane, using the tolerance tol.
+ * plane. If the vertex is far enough from the plane, the result is returned
+ * immediately. Otherwise, the result is found with m_test_marginal().
+ *
+ * The plane cutting routine tests some vertices several times, and it relies on
+ * getting the same result each time. This function is inlined in many places,
+ * and the compiler may evaluate the scalar product differently in each one, for
+ * example by using fused multiply-add instructions, so that the rounding errors
+ * differ. The threshold ptol is large enough that the results always agree. The
+ * test plane and the vertices do not change during a plane cut.
+ *
+ * To see this, let u be the unit roundoff, and let S=|x*px|+|y*py|+|z*pz|. Near
+ * the plane |prsq| is approximately S or smaller, and the rounding error in ans
+ * is at most E=5*u*S. If the cell's vertices are within a distance R of the
+ * origin, then the stored coordinates are at most 2*R, so that S is at most
+ * 2*R*(|px|+|py|+|pz|). If one evaluation gives |ans|>tol+2*E, then every other
+ * evaluation gives |ans|>tol with the same sign. The value of 2*E is at most
+ * 20*u*R*(|px|+|py|+|pz|), and ptol-tol is twice this, with R^2 equal to the
+ * squared length scale that the cell was created with.
  * \param[in] n the vertex to test.
  * \param[out] ans the result of the scalar product used in evaluating the
  *                 location of the point.
  * \return 0 if the point is inside the plane, 2 if the point is outside the
  *         plane, or 1 if the point is within the tolerance of the plane. */
-unsigned int voronoicell_base_3d::m_test(int n,double &ans) {
+inline unsigned int voronoicell_base_3d::m_test(int n,double &ans) {
+    double *pp=pts+3*n;
+    ans=*(pp++)*px;
+    ans+=*(pp++)*py;
+    ans+=*pp*pz-prsq;
+    if(ans<-ptol) return 0;
+    if(ans>ptol) return 2;
+    return m_test_marginal(n,ans);
+}
+
+/** Checks to see if a given vertex is inside, outside or within the test
+ * plane, using the tolerance tol, for a vertex that is close to the plane. This
+ * function must not be inlined. Since there is only one compiled copy of it, it
+ * always gives the same result for the same vertex and plane.
+ * \param[in] n the vertex to test.
+ * \param[out] ans the result of the scalar product used in evaluating the
+ *                 location of the point.
+ * \return 0 if the point is inside the plane, 2 if the point is outside the
+ *         plane, or 1 if the point is within the tolerance of the plane. */
+VOROPP_NOINLINE unsigned int voronoicell_base_3d::m_test_marginal(int n,double &ans) {
     double *pp=pts+3*n;
     ans=*(pp++)*px;
     ans+=*(pp++)*py;

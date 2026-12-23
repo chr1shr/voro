@@ -142,11 +142,59 @@ void test_small_wall() {
     check(v>vs&&v<1.1*vs,"cells approximately fill the sphere");
 }
 
+// Tests nearly regular lattices and nearly coincident plane walls. Many vertices
+// lie close to the edge of the tolerance of a cutting plane, and the plane
+// cutting routine can access invalid memory if repeated tests of a vertex
+// disagree. The compiler's use of fused multiply-add instructions can cause
+// this, so this test is most useful when built with a command such as
+//   make clean; make check CXX=clang++ CFLAGS="-O3 -mfma -ffp-contract=fast"
+// where -mfma is only needed for x86 processors.
+void test_marginal_vertices() {
+    test_context="perturbed cubic lattice";
+    for(int s=0;s<100;s++) {
+        const int n=8;
+        const double e=pow(10.,-14.5+0.5*(s%5));
+        test_rng r(s+1);
+        container_3d con(0,n,0,n,0,n,4,4,4,true,true,true,8);
+        for(int i=0,l=0;i<n;i++) for(int j=0;j<n;j++) for(int k=0;k<n;k++) {
+            double x=i+0.5+r.rnd(-e,e),y=j+0.5+r.rnd(-e,e),z=k+0.5+r.rnd(-e,e);
+            con.put(l++,x,y,z);
+        }
+        check_close(con.sum_cell_volumes(),n*n*n,1e-9,"cells fill the container");
+    }
+
+    // The normal vectors have unit length, which is much larger than the box.
+    // The volume is not checked exactly, since the cell can be removed when
+    // several walls coincide.
+    test_context="nearly coincident plane walls in a small box";
+    const double L=1e-4;
+    for(int s=0;s<2000;s++) {
+        test_rng r(s+1);
+        container_3d con(-L,L,-L,L,-L,L,2,2,2,false,false,false,8);
+        std::vector<wall_plane*> w;
+        for(int g=0;g<6;g++) {
+            double a=r.rnd(-1,1),b=r.rnd(-1,1),c=r.rnd(-1,1),
+                   f=1/sqrt(a*a+b*b+c*c),d=L*r.rnd(0.4,0.7);
+            for(int q=0;q<4;q++) {
+                double e=1e-16*pow(10.,r.rnd(0,2)),x=a*f+e*r.rnd(-0.5,0.5),
+                       y=b*f+e*r.rnd(-0.5,0.5),z=c*f+e*r.rnd(-0.5,0.5);
+                w.push_back(new wall_plane(x,y,z,d*(1+e*r.rnd(-0.5,0.5)),-1-g));
+                con.add_wall(w.back());
+            }
+        }
+        con.put(0,0,0,0);
+        double v=con.sum_cell_volumes();
+        check(v>=0&&v<=8*L*L*L*(1+1e-9),"cell lies within the box");
+        for(size_t q=0;q<w.size();q++) delete w[q];
+    }
+}
+
 int main() {
     test_bad_coordinates();
     test_upper_wall();
     test_parallel_insertion();
     test_iterators();
     test_small_wall();
+    test_marginal_vertices();
     return test_summary("robustness_3d");
 }

@@ -86,6 +86,11 @@ class voronoicell_base_3d {
         /** A tolerance (specified as a squared length) used to identify when a
          * vertex should be treated as being exactly on a cutting plane. */
         const double tol;
+        /** A tolerance (specified as a length) used to bound the rounding
+         * error in the plane test. Multiplying it by the 1-norm of a plane
+         * vector gives at least twice the largest possible difference between
+         * two evaluations of the test. */
+        const double tol_len;
         /** A tolerance (specified as a cubed length) used to identify when a
          * Voronoi cell's volume is too small to reliably compute its centroid.
          */
@@ -295,6 +300,10 @@ class voronoicell_base_3d {
         double pz;
         /** The magnitude of the normal vector to the test plane. */
         double prsq;
+        /** A tolerance (specified as a squared length) for the current test
+         * plane. If a vertex differs from the plane by more than this, then
+         * rounding errors cannot affect the result of the test. */
+        double ptol;
         template<class vc_class>
         void add_memory(vc_class &vc,int i);
         template<class vc_class>
@@ -324,6 +333,7 @@ class voronoicell_base_3d {
         inline void normals_search(std::vector<double> &v,int i,int j,int k);
         //inline bool search_edge(int l,int &m,int &k);
         inline unsigned int m_test(int n,double &ans);
+        unsigned int m_test_marginal(int n,double &ans);
         inline unsigned int m_testx(int n,double &ans);
         inline void flip(int tp) {ed[tp][nu[tp]<<1]=-1-ed[tp][nu[tp]<<1];}
         friend class voronoicell_3d;

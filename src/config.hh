@@ -118,6 +118,17 @@ const double max_block_offset=1073741824.;
  * the largest int. */
 const int max_blocks=1<<30;
 
+/** A macro that stops the compiler from making inlined copies of a function.
+ * There is no standard way to do this in C++98, so on an unrecognized compiler
+ * it has no effect. */
+#if defined(__GNUC__)
+#define VOROPP_NOINLINE __attribute__((noinline))
+#elif defined(_MSC_VER)
+#define VOROPP_NOINLINE __declspec(noinline)
+#else
+#define VOROPP_NOINLINE
+#endif
+
 /** A large number that is used in the computation. */
 const double large_number=std::numeric_limits<double>::max();
 
