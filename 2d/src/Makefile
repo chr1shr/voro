@@ -27,7 +27,7 @@ worklist_2d.hh v_base_wl_2d.cc: worklist_gen.pl
 
 libvoro++_2d.a: $(objs)
 	rm -f libvoro++_2d.a
-	ar rs libvoro++_2d.a $^
+	$(AR) rs libvoro++_2d.a $^
 
 cq_test: cq_test.cc libvoro++_2d.a
 	$(CXX) $(CFLAGS) -o $@ $^
