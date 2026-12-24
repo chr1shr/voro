@@ -170,9 +170,9 @@ class container_base_3d : public voro_base_3d, public wall_list_3d {
          *                 find_voronoi_cell and compute_cell routines.
          * \return The block index. */
         inline int region_index(int ci,int cj,int ck,int ei,int ej,int ek,double &qx,double &qy,double &qz,int &disp) {
-            if(x_prd) {if(ci+ei<nx) {ei+=nx;qx=-(bx-ax);} else if(ci+ei>=(nx<<1)) {ei-=nx;qx=bx-ax;} else qx=0;}
-            if(y_prd) {if(cj+ej<ny) {ej+=ny;qy=-(by-ay);} else if(cj+ej>=(ny<<1)) {ej-=ny;qy=by-ay;} else qy=0;}
-            if(z_prd) {if(ck+ek<nz) {ek+=nz;qz=-(bz-az);} else if(ck+ek>=(nz<<1)) {ek-=nz;qz=bz-az;} else qz=0;}
+            if(x_prd) {if(ci+ei<nx) {ei+=nx;qx=-(bx-ax);} else if(ci+ei>=2*nx) {ei-=nx;qx=bx-ax;} else qx=0;}
+            if(y_prd) {if(cj+ej<ny) {ej+=ny;qy=-(by-ay);} else if(cj+ej>=2*ny) {ej-=ny;qy=by-ay;} else qy=0;}
+            if(z_prd) {if(ck+ek<nz) {ek+=nz;qz=-(bz-az);} else if(ck+ek>=2*nz) {ek-=nz;qz=bz-az;} else qz=0;}
             return disp+ei+nx*(ej+ny*ek);
         }
         void draw_domain_gnuplot(FILE *fp=stdout);

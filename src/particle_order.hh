@@ -42,7 +42,7 @@ class particle_order {
          * \param[in] init_size the initial amount of memory to
          *                      allocate. */
         particle_order(int init_size=init_ordering_size)
-            : o(new int[init_size<<1]),op(o),size(init_size) {}
+            : o(new int[2*init_size]),op(o),size(init_size) {}
         /** The particle_order destructor frees the dynamically allocated
          * memory used to store the ordering information. */
         ~particle_order() {
@@ -57,12 +57,12 @@ class particle_order {
 
             // Each record uses two integers, so the array has room for
             // 2*size integers
-            if(op==o+(size<<1)) add_ordering_memory();
+            if(op==o+2*size) add_ordering_memory();
             *(op++)=ijk;*(op++)=q;
         }
     private:
         inline void add_ordering_memory() {
-            int *no=new int[size<<2],*nop=no,*opp=o;
+            int *no=new int[4*size],*nop=no,*opp=o;
             while(opp<op) *(nop++)=*(opp++);
             delete [] o;
             size<<=1;o=no;op=nop;

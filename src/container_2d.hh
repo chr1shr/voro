@@ -163,8 +163,8 @@ class container_base_2d : public voro_base_2d, public wall_list_2d {
          *                 find_voronoi_cell and compute_cell routines.
          * \return The block index. */
         inline int region_index(int ci,int cj,int ei,int ej,double &qx,double &qy,int &disp) {
-            if(x_prd) {if(ci+ei<nx) {ei+=nx;qx=-(bx-ax);} else if(ci+ei>=(nx<<1)) {ei-=nx;qx=bx-ax;} else qx=0;}
-            if(y_prd) {if(cj+ej<ny) {ej+=ny;qy=-(by-ay);} else if(cj+ej>=(ny<<1)) {ej-=ny;qy=by-ay;} else qy=0;}
+            if(x_prd) {if(ci+ei<nx) {ei+=nx;qx=-(bx-ax);} else if(ci+ei>=2*nx) {ei-=nx;qx=bx-ax;} else qx=0;}
+            if(y_prd) {if(cj+ej<ny) {ej+=ny;qy=-(by-ay);} else if(cj+ej>=2*ny) {ej-=ny;qy=by-ay;} else qy=0;}
             return disp+ei+nx*ej;
         }
         void draw_domain_gnuplot(FILE *fp=stdout);

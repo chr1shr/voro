@@ -335,7 +335,7 @@ class voronoicell_base_3d {
         inline unsigned int m_test(int n,double &ans);
         unsigned int m_test_marginal(int n,double &ans);
         inline unsigned int m_testx(int n,double &ans);
-        inline void flip(int tp) {ed[tp][nu[tp]<<1]=-1-ed[tp][nu[tp]<<1];}
+        inline void flip(int tp) {ed[tp][2*nu[tp]]=-1-ed[tp][2*nu[tp]];}
         friend class voronoicell_3d;
         friend class voronoicell_neighbor_3d;
 };

@@ -31,13 +31,13 @@ voronoicell_base_3d::voronoicell_base_3d(double max_len_sq) :
     int i;
     for(i=0;i<3;i++) {
         mem[i]=init_n_vertices;mec[i]=0;
-        mep[i]=new int[init_n_vertices*((i<<1)+1)];
+        mep[i]=new int[init_n_vertices*(2*i+1)];
     }
     mem[3]=init_3_vertices;mec[3]=0;
     mep[3]=new int[init_3_vertices*7];
     for(i=4;i<current_vertex_order;i++) {
         mem[i]=init_n_vertices;mec[i]=0;
-        mep[i]=new int[init_n_vertices*((i<<1)+1)];
+        mep[i]=new int[init_n_vertices*(2*i+1)];
     }
 }
 
@@ -126,7 +126,7 @@ void voronoicell_base_3d::translate(double x,double y,double z) {
  * \param[in] i the order of the vertex memory to be increased. */
 template<class vc_class>
 void voronoicell_base_3d::add_memory(vc_class &vc,int i) {
-    int s=(i<<1)+1;
+    int s=2*i+1;
     if(mem[i]==0) {
         vc.n_allocate(i,init_n_vertices);
         mep[i]=new int[init_n_vertices*s];
@@ -145,7 +145,7 @@ void voronoicell_base_3d::add_memory(vc_class &vc,int i) {
         int m=0;
         vc.n_allocate_aux1(i);
         while(j<s*mec[i]) {
-            k=mep[i][j+(i<<1)];
+            k=mep[i][j+2*i];
             if(k>=0) {
                 ed[k]=l+j;
                 vc.n_set_to_aux1_offset(k,m);
@@ -531,7 +531,7 @@ bool voronoicell_base_3d::definite_max(int &lp,int &ls,double &l,double &u,unsig
             qp=ed[tp][ts];
 
             // Skip the point if it's already marked
-            if(ed[qp][nu[qp]<<1]<0) continue;
+            if(ed[qp][2*nu[qp]]<0) continue;
             qw=m_test(qp,q);
 
             // This point is a better maximum. Reset markers and return true.
@@ -637,7 +637,7 @@ bool voronoicell_base_3d::definite_min(int &lp,int &us,double &l,double &u,unsig
             qp=ed[tp][ts];
 
             // Skip the point if it's already marked
-            if(ed[qp][nu[qp]<<1]<0) continue;
+            if(ed[qp][2*nu[qp]]<0) continue;
             qw=m_test(qp,q);
 
             // This point is a better minimum. Reset markers and return true.
@@ -722,8 +722,8 @@ bool voronoicell_base_3d::nplane(vc_class &vc,double x,double y,double z,double 
             if(up>=op) continue;
 
             if(uw==0) {
-                if(u>-big_tol&&ed[up][nu[up]<<1]!=-1) {
-                    ed[up][nu[up]<<1]=-1;
+                if(u>-big_tol&&ed[up][2*nu[up]]!=-1) {
+                    ed[up][2*nu[up]]=-1;
                     if(stackp3==stacke3) add_memory_xse();
                     *(stackp3++)=up;
                 }
@@ -745,7 +745,7 @@ bool voronoicell_base_3d::nplane(vc_class &vc,double x,double y,double z,double 
     // Reset back pointers on extra search stack
     for(dsp=xse;dsp<stackp3;dsp++) {
         j=*dsp;
-        ed[j][nu[j]<<1]=j;
+        ed[j][2*nu[j]]=j;
     }
 
     // Delete points: first, remove any duplicates
@@ -762,7 +762,7 @@ bool voronoicell_base_3d::nplane(vc_class &vc,double x,double y,double z,double 
     // pointers
     for(dsp=ds2;dsp<stackp2;dsp++) {
         j=*dsp;
-        ed[j][nu[j]<<1]=j;
+        ed[j][2*nu[j]]=j;
         if(ed[j][nu[j]]!=-1) {
             ed[j][nu[j]]=-1;
             if(stackp==stacke) add_memory_ds();
@@ -793,11 +793,11 @@ bool voronoicell_base_3d::nplane(vc_class &vc,double x,double y,double z,double 
         --p;
         while(ed[p][nu[p]]==-1) {
             j=nu[p];
-            edp=ed[p];edd=(mep[j]+((j<<1)+1)*--mec[j]);
-            while(edp<ed[p]+(j<<1)+1) *(edp++)=*(edd++);
+            edp=ed[p];edd=(mep[j]+(2*j+1)*--mec[j]);
+            while(edp<ed[p]+2*j+1) *(edp++)=*(edd++);
             vc.n_set_aux2_copy(p,j);
-            vc.n_copy_pointer(ed[p][(j<<1)],p);
-            ed[ed[p][(j<<1)]]=ed[p];
+            vc.n_copy_pointer(ed[p][2*j],p);
+            ed[ed[p][2*j]]=ed[p];
             --p;
         }
         up=*(--stackp);
@@ -810,18 +810,18 @@ bool voronoicell_base_3d::nplane(vc_class &vc,double x,double y,double z,double 
 
             // Memory management
             j=nu[up];
-            edp=ed[up];edd=(mep[j]+((j<<1)+1)*--mec[j]);
-            while(edp<ed[up]+(j<<1)+1) *(edp++)=*(edd++);
+            edp=ed[up];edd=(mep[j]+(2*j+1)*--mec[j]);
+            while(edp<ed[up]+2*j+1) *(edp++)=*(edd++);
             vc.n_set_aux2_copy(up,j);
-            vc.n_copy_pointer(ed[up][j<<1],up);
+            vc.n_copy_pointer(ed[up][2*j],up);
             vc.n_copy_pointer(up,p);
-            ed[ed[up][j<<1]]=ed[up];
+            ed[ed[up][2*j]]=ed[up];
 
             // Edge management
             ed[up]=ed[p];
             nu[up]=nu[p];
             for(i=0;i<nu[up];i++) ed[ed[up][i]][ed[up][nu[up]+i]]=up;
-            ed[up][nu[up]<<1]=up;
+            ed[up][2*nu[up]]=up;
         } else up=p++;
     }
 
@@ -907,8 +907,8 @@ bool voronoicell_base_3d::create_facet(vc_class &vc,int lp,int ls,double l,int u
             while (nu[p]>=current_vertex_order) add_memory_vorder(vc);
             if(mec[nu[p]]==mem[nu[p]]) add_memory(vc,nu[p]);
             vc.n_set_pointer(p,nu[p]);
-            ed[p]=mep[nu[p]]+((nu[p]<<1)+1)*mec[nu[p]]++;
-            ed[p][nu[p]<<1]=p;
+            ed[p]=mep[nu[p]]+(2*nu[p]+1)*mec[nu[p]]++;
+            ed[p][2*nu[p]]=p;
 
             // Copy the edges of the original vertex into the new one. Delete
             // the edges of the original vertex, and update the relational
@@ -975,8 +975,8 @@ bool voronoicell_base_3d::create_facet(vc_class &vc,int lp,int ls,double l,int u
             // the edges of the original vertex, and update the relational
             // table.
             vc.n_set_pointer(p,nu[p]);
-            ed[p]=mep[nu[p]]+((nu[p]<<1)+1)*mec[nu[p]]++;
-            ed[p][nu[p]<<1]=p;
+            ed[p]=mep[nu[p]]+(2*nu[p]+1)*mec[nu[p]]++;
+            ed[p][2*nu[p]]=p;
             us=i++;
             while(i<nu[up]) {
                 qp=ed[up][i];
@@ -1020,7 +1020,7 @@ bool voronoicell_base_3d::create_facet(vc_class &vc,int lp,int ls,double l,int u
         i=ed[up][us];
         us=ed[up][nu[up]+us];
         up=i;
-        ed[qp][nu[qp]<<1]=-p;
+        ed[qp][2*nu[qp]]=-p;
 
     } else {
 
@@ -1137,7 +1137,7 @@ bool voronoicell_base_3d::create_facet(vc_class &vc,int lp,int ls,double l,int u
             // add vertices to the existing new vertex, rather than creating a
             // fresh one. We also need to figure out whether we're in a case
             // where we might be creating a duplicate edge.
-            j=-ed[qp][nu[qp]<<1];
+            j=-ed[qp][2*nu[qp]];
              if(qp==up&&qs==us) {
 
                 // If we're heading into the final part of the new facet, then
@@ -1158,7 +1158,7 @@ bool voronoicell_base_3d::create_facet(vc_class &vc,int lp,int ls,double l,int u
 
                         // Now see whether this marginal point has been visited
                         // before.
-                        i=-ed[lp][nu[lp]<<1];
+                        i=-ed[lp][2*nu[lp]];
                         if(i>0) {
 
                             // Now see if the last edge of that other marginal
@@ -1189,7 +1189,7 @@ bool voronoicell_base_3d::create_facet(vc_class &vc,int lp,int ls,double l,int u
                         // If it is, we need to check for the case that it's a
                         // small branch, and that we're heading right back to
                         // where we came from
-                        i=-ed[lp][nu[lp]<<1];
+                        i=-ed[lp][2*nu[lp]];
                         if(i==cp) {
                             new_double_edge=true;
                             k-=1;
@@ -1214,7 +1214,7 @@ bool voronoicell_base_3d::create_facet(vc_class &vc,int lp,int ls,double l,int u
                     // Allocate memory and copy the edges of the previous
                     // instance into it
                     vc.n_set_aux1(k);
-                    edp=mep[k]+((k<<1)+1)*mec[k]++;
+                    edp=mep[k]+(2*k+1)*mec[k]++;
                     i=0;
                     while(i<nu[j]) {
                         vc.n_copy_aux1(j,i);
@@ -1222,16 +1222,16 @@ bool voronoicell_base_3d::create_facet(vc_class &vc,int lp,int ls,double l,int u
                         edp[k+i]=ed[j][nu[j]+i];
                         i++;
                     }
-                    edp[k<<1]=j;
+                    edp[2*k]=j;
 
                     // Remove the previous instance with fewer vertices from
                     // the memory structure
-                    edd=mep[nu[j]]+((nu[j]<<1)+1)*--mec[nu[j]];
+                    edd=mep[nu[j]]+(2*nu[j]+1)*--mec[nu[j]];
                     if(edd!=ed[j]) {
-                        for(int lll=0;lll<=(nu[j]<<1);lll++) ed[j][lll]=edd[lll];
+                        for(int lll=0;lll<=2*nu[j];lll++) ed[j][lll]=edd[lll];
                         vc.n_set_aux2_copy(j,nu[j]);
-                        vc.n_copy_pointer(edd[nu[j]<<1],j);
-                        ed[edd[nu[j]<<1]]=ed[j];
+                        vc.n_copy_pointer(edd[2*nu[j]],j);
+                        ed[edd[2*nu[j]]]=ed[j];
                     }
                     vc.n_set_to_aux1(j);
                     ed[j]=edp;
@@ -1240,14 +1240,14 @@ bool voronoicell_base_3d::create_facet(vc_class &vc,int lp,int ls,double l,int u
 
                 // Allocate a new vertex of order k
                 vc.n_set_pointer(p,k);
-                ed[p]=mep[k]+((k<<1)+1)*mec[k]++;
-                ed[p][k<<1]=p;
+                ed[p]=mep[k]+(2*k+1)*mec[k]++;
+                ed[p][2*k]=p;
                 if(stackp2==stacke2) add_memory_ds2();
                 *(stackp2++)=qp;
                 pts[3*p]=pts[3*qp];
                 pts[3*p+1]=pts[3*qp+1];
                 pts[3*p+2]=pts[3*qp+2];
-                ed[qp][nu[qp]<<1]=-p;
+                ed[qp][2*nu[qp]]=-p;
                 j=p++;
                 i=0;
             }
@@ -1353,7 +1353,7 @@ inline bool voronoicell_base_3d::collapse_order2(vc_class &vc) {
             vc.n_copy_pointer(i,p);
             ed[i]=ed[p];
             nu[i]=nu[p];
-            ed[i][nu[i]<<1]=i;
+            ed[i][2*nu[i]]=i;
         }
 
         // Collapse any order 1 vertices if they were created
@@ -1390,7 +1390,7 @@ bool voronoicell_base_3d::collapse_order1(vc_class &vc) {
             vc.n_copy_pointer(i,p);
             ed[i]=ed[p];
             nu[i]=nu[p];
-            ed[i][nu[i]<<1]=i;
+            ed[i][2*nu[i]]=i;
         }
     }
     return true;
@@ -1419,8 +1419,8 @@ bool voronoicell_base_3d::delete_connection(vc_class &vc,int j,int k,bool hand) 
         vc.n_copy_aux1_shift(j,l);
         l++;
     }
-    edp=mep[i]+((i<<1)+1)*mec[i]++;
-    edp[i<<1]=j;
+    edp=mep[i]+(2*i+1)*mec[i]++;
+    edp[2*i]=j;
     for(l=0;l<k;l++) {
         edp[l]=ed[j][l];
         edp[l+i]=ed[j][l+nu[j]];
@@ -1434,12 +1434,12 @@ bool voronoicell_base_3d::delete_connection(vc_class &vc,int j,int k,bool hand) 
         l++;
     }
 
-    edd=mep[nu[j]]+((nu[j]<<1)+1)*--mec[nu[j]];
-    for(l=0;l<=(nu[j]<<1);l++) ed[j][l]=edd[l];
+    edd=mep[nu[j]]+(2*nu[j]+1)*--mec[nu[j]];
+    for(l=0;l<=2*nu[j];l++) ed[j][l]=edd[l];
     vc.n_set_aux2_copy(j,nu[j]);
-    vc.n_copy_pointer(edd[nu[j]<<1],j);
+    vc.n_copy_pointer(edd[2*nu[j]],j);
     vc.n_set_to_aux1(j);
-    ed[edd[nu[j]<<1]]=ed[j];
+    ed[edd[2*nu[j]]]=ed[j];
     ed[j]=edp;
     nu[j]=i;
     return true;
@@ -1884,7 +1884,7 @@ void voronoicell_base_3d::draw_pov_mesh(double x,double y,double z,FILE *fp) {
     fprintf(fp,"mesh2 {\nvertex_vectors {\n%d\n",p);
     for(double *ptsp=pts;ptsp<pts+3*p;ptsp+=3)
         fprintf(fp,",<%g,%g,%g>\n",x+*ptsp*0.5,y+ptsp[1]*0.5,z+ptsp[2]*0.5);
-    fprintf(fp,"}\nface_indices {\n%d\n",(p-2)<<1);
+    fprintf(fp,"}\nface_indices {\n%d\n",2*(p-2));
     for(i=1;i<p;i++) for(j=0;j<nu[i];j++) {
         k=ed[i][j];
         if(k>=0) {
@@ -1981,8 +1981,8 @@ VOROPP_NOINLINE unsigned int voronoicell_base_3d::m_test_marginal(int n,double &
  *         plane, or 1 if the point is within the tolerance of the plane. */
 inline unsigned int voronoicell_base_3d::m_testx(int n,double &ans) {
     int r=m_test(n,ans);
-    if(r==0&&ans>-big_tol&&ed[n][nu[n]<<1]!=-1) {
-        ed[n][nu[n]<<1]=-1;
+    if(r==0&&ans>-big_tol&&ed[n][2*nu[n]]!=-1) {
+        ed[n][2*nu[n]]=-1;
         if(stackp3==stacke3) add_memory_xse();
         *(stackp3++)=n;
     }
@@ -2509,7 +2509,7 @@ bool voronoicell_base_3d::p_i_search(double x,double y,double z,double l,int &lp
             up=ed[tp][ls];
 
             // Skip the point if it's already marked
-            if(ed[up][nu[up]<<1]<0) continue;
+            if(ed[up][2*nu[up]]<0) continue;
             u=x*pts[3*up]+y*pts[3*up+1]+z*pts[3*up+2];
 
             // This point is a better maximum. Reset markers and return true.
@@ -2799,11 +2799,11 @@ void voronoicell_base_3d::print_edges() {
         printf("%d %d  ",i,nu[i]);
         for(j=0;j<nu[i];j++) printf(" %d",ed[i][j]);
         printf("  ");
-        while(j<(nu[i]<<1)) printf(" %d",ed[i][j++]);
+        while(j<2*nu[i]) printf(" %d",ed[i][j++]);
         printf("   %d",ed[i][j]);
         print_edges_neighbors(i);
         printf("  %g %g %g %p",pts[3*i],pts[3*i+1],pts[3*i+2],(void*) ed[i]);
-        if(ed[i]>=mep[nu[i]]+mec[nu[i]]*((nu[i]<<1)+1)) puts(" Memory error");
+        if(ed[i]>=mep[nu[i]]+mec[nu[i]]*(2*nu[i]+1)) puts(" Memory error");
         else puts("");
     }
 }
