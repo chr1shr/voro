@@ -1,10 +1,10 @@
 Voro++ two-dimensional example codes
 ====================================
 These programs demonstrate the two-dimensional classes in Voro++, whose names
-end in "_2d". Each program runs in a second or less, and writes its results in
-text files that can be plotted with Gnuplot. Each program comes with a Gnuplot
-script of the same name that creates a PNG image of the results, for example
-with the commands
+end in "_2d". Each program runs in a second or less, apart from asymmetry_2d,
+which takes several seconds, and writes its results in text files that can be
+plotted with Gnuplot. Each program comes with a Gnuplot script of the same name
+that creates a PNG image of the results, for example with the commands
 
 ./random_points_2d
 gnuplot random_points_2d.gnuplot
@@ -59,3 +59,11 @@ periodic square using several threads with OpenMP. The particles are added in
 parallel with put_parallel, and the cells are computed in parallel using the
 container's iterator. If the library is compiled without OpenMP, the program
 runs on a single thread.
+
+10. asymmetry_2d.cc measures how often neighbor relations are asymmetric, so
+that one particle lists another as its neighbor, but not the other way around.
+This can happen because Voro++ computes each cell separately. The program
+perturbs a 4 by 4 square lattice, in which four cells meet at each vertex, by
+random displacements with sizes from 1e-15 to 1e-12. The asymmetric relations
+are most common when the displacements are similar to the numerical tolerance.
+See also asymmetry.cc in the "degenerate" directory for a 3D version.

@@ -6,7 +6,8 @@ include ../../config.mk
 
 # List of executables
 EXECUTABLES=single_cell_2d random_points_2d periodic_2d radical_2d circle_2d \
-	lloyd_2d cell_statistics_2d custom_output_2d parallel_2d
+	lloyd_2d cell_statistics_2d custom_output_2d parallel_2d \
+	asymmetry_2d
 
 # Makefile rules
 all: $(EXECUTABLES)
@@ -37,6 +38,9 @@ custom_output_2d: custom_output_2d.cc
 
 parallel_2d: parallel_2d.cc
 	$(CXX) $(CFLAGS) $(E_INC) $(E_LIB) -o parallel_2d parallel_2d.cc -lvoro++
+
+asymmetry_2d: asymmetry_2d.cc
+	$(CXX) $(CFLAGS) $(E_INC) $(E_LIB) -o asymmetry_2d asymmetry_2d.cc -lvoro++
 
 # Runs every example program and then its Gnuplot script, to create the PNG
 # images shown on the Voro++ website

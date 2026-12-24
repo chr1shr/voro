@@ -90,6 +90,9 @@ Version 1.0 (...)
   adding particles or computing ghost cells, and the unit cell computation
   for strongly skewed domains. Added pos(), pid(), and total_particles().
 * Added 2D example programs in examples/2d
+* Added the asymmetry and asymmetry_2d examples, which measure how often one
+  particle lists another as a neighbor but not the other way around, for
+  arrangements of particles that are close to degenerate
 * Updated the documentation, README, man page, and example READMEs for this
   version
 

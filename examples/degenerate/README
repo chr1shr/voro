@@ -27,3 +27,16 @@ a vertex of very high order. It saves the cell in gnuplot format to
 degenerate2.gnu, and in POV-Ray format to degenerate2_v.pov and
 degenerate2_m.pov. The POV-Ray output can be rendered using the scene file
 degenerate2.pov.
+
+3. asymmetry.cc - this code measures how often neighbor relations are
+asymmetric, so that one particle lists another as its neighbor, but not the
+other way around. This can happen because Voro++ computes each cell separately,
+and rounding errors can affect whether a very small face appears in each one.
+Six particles are placed along the positive and negative coordinate axes, so
+that their Voronoi cells all meet at the origin, and they are perturbed by
+random displacements with sizes from 1e-15 to 1e-12. For each size, the code
+performs 100,000 tests, and prints the percentage that contain an asymmetric
+relation, and the percentage where two opposite cells agree that they share a
+small face. It takes around twenty seconds to run, and saves the results to
+asymmetry.dat, which can be plotted using the Gnuplot script asymmetry.gnuplot.
+A 2D version, asymmetry_2d.cc, is in the "2d" directory.

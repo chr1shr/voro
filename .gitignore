@@ -50,6 +50,7 @@
 /examples/2d/cell_statistics_2d
 /examples/2d/custom_output_2d
 /examples/2d/parallel_2d
+/examples/2d/asymmetry_2d
 /examples/basic/single_cell
 /examples/basic/platonic
 /examples/basic/random_points
@@ -60,6 +61,7 @@
 /examples/custom/radical
 /examples/degenerate/degenerate
 /examples/degenerate/degenerate2
+/examples/degenerate/asymmetry
 /examples/extra/box_cut
 /examples/extra/cut_region
 /examples/extra/superellipsoid

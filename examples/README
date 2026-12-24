@@ -25,7 +25,8 @@ approximately deal with a case of an irregular boundary.
 
 degenerate - these codes demonstrate cases when "degenerate" vertices of order
 bigger than 3 are created, when the cutting planes are aligned to existing
-vertices within the numerical tolerance.
+vertices within the numerical tolerance. One of them measures how often this
+leads to asymmetric neighbor relations between particles.
 
 timing - this program can be used to test the performance of the code for
 different sizes of the internal computational grid.
