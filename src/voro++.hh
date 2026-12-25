@@ -402,9 +402,11 @@
  * The threads compute the cells in an unpredictable order, so care is needed
  * when writing output from several threads. The command-line utility uses an
  * OpenMP ordered loop, so that its output is the same for any number of
- * threads. The container routines that loop over all of the cells, such as
- * sum_cell_volumes(), draw_cells_gnuplot(), and print_custom(), use a single
- * thread.
+ * threads. In the container_3d and container_poly_3d classes, the
+ * sum_cell_volumes() and compute_all_cells() routines use all of the threads
+ * that the container was set up for. The other container routines that loop
+ * over all of the cells, such as draw_cells_gnuplot() and print_custom(), use a
+ * single thread.
  *
  * Particles can also be added to a container in parallel. The put() routines
  * must not be called from several threads at once, but put_parallel() can be.

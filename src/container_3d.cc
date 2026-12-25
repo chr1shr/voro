@@ -269,11 +269,11 @@ void container_base_3d::add_overflow_memory() {
  * \param[in] num the number of particles.
  * \param[in] nt_ the number of threads to use, which is limited to the number
  *                given when the container was created. */
-void container_3d::add_parallel(double *pt_list,int num,int nt_) {
+void container_3d::add_parallel(const double *pt_list,int num,int nt_) {
     if(nt_>nt) nt_=nt;
 #pragma omp parallel for num_threads(nt_)
     for(int i=0;i<num;i++){
-        double *pp=pt_list+3*i;
+        const double *pp=pt_list+3*i;
         put_parallel(i,*pp,pp[1],pp[2]);
     }
     put_reconcile_overflow();
@@ -373,11 +373,11 @@ void container_poly_3d::put_parallel(int i,double x,double y,double z,double r) 
  * \param[in] nt_ the number of threads to use, which is limited to the number
  *                given when the container was created, since each thread
  *                records its own maximum radius. */
-void container_poly_3d::add_parallel(double *pt_list,int num,int nt_){
+void container_poly_3d::add_parallel(const double *pt_list,int num,int nt_){
     if(nt_>nt) nt_=nt;
 #pragma omp parallel for num_threads(nt_)
     for(int i=0;i<num;i++) {
-        double *pp=pt_list+4*i;
+        const double *pp=pt_list+4*i;
         put_parallel(i,*pp,pp[1],pp[2],pp[3]);
     }
     put_reconcile_overflow();

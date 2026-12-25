@@ -73,9 +73,19 @@ void test_parallel_insertion() {
     // A radical tessellation needs the maximum radius, which add_parallel
     // must compute by reconciling at the end
     container_poly_3d con(0,1,0,1,0,1,6,6,6,false,false,false,1,4);
-    con.add_parallel(&pts[0],n,8);
+    const double *cpts=&pts[0];
+    con.add_parallel(cpts,n,8);
     check(con.total_particles()==n,"add_parallel stores all particles");
     check_close(con.sum_cell_volumes(),1,1e-11,"volumes after add_parallel");
+
+    // Test the version without radii, which takes three values per particle
+    std::vector<double> pts3(3*n);
+    for(int i=0;i<n;i++) for(int k=0;k<3;k++) pts3[3*i+k]=pts[4*i+k];
+    const double *cpts3=&pts3[0];
+    container_3d con3(0,1,0,1,0,1,6,6,6,false,false,false,1,4);
+    con3.add_parallel(cpts3,n,8);
+    check(con3.total_particles()==n,"add_parallel stores all particles (mono)");
+    check_close(con3.sum_cell_volumes(),1,1e-11,"volumes after add_parallel (mono)");
 
     // Calling put() after put_parallel() has overflowed some blocks must
     // still work, as long as the overflow is reconciled afterwards

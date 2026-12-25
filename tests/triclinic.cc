@@ -249,7 +249,8 @@ void test_parallel_insert(bool poly) {
         // Call add_parallel with more threads than the container was set up
         // for, which should be reduced to the container's number of threads
         container_triclinic_poly ca(g[0],g[1],g[2],g[3],g[4],g[5],4,4,4,1,nt);
-        ca.add_parallel(&pts[0],n,2*nt);
+        const double *cpts=&pts[0];
+        ca.add_parallel(cpts,n,2*nt);
         cell_volumes_checked(ca,n,va);
         check(ca.max_radius==cs.max_radius,"the maximum radius is found by add_parallel");
     } else {
@@ -262,7 +263,8 @@ void test_parallel_insert(bool poly) {
         cp.put_reconcile_overflow();
         cell_volumes_checked(cp,n,vp);
         container_triclinic ca(g[0],g[1],g[2],g[3],g[4],g[5],4,4,4,1,nt);
-        ca.add_parallel(&pts3[0],n,2*nt);
+        const double *cpts3=&pts3[0];
+        ca.add_parallel(cpts3,n,2*nt);
         cell_volumes_checked(ca,n,va);
     }
     compare_volumes(vs,vp,"put_parallel and serial volumes agree");

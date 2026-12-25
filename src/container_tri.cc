@@ -342,10 +342,10 @@ void container_triclinic_base::add_overflow_memory() {
  * \param[in] nt_ the number of threads to use. It is reduced to the number of
  *                threads that the container was set up for, if it is larger.
  */
-void container_triclinic::add_parallel(double *pt_list,int num,int nt_) {
+void container_triclinic::add_parallel(const double *pt_list,int num,int nt_) {
 #pragma omp parallel for num_threads(insert_threads(nt_))
     for(int i=0;i<num;i++){
-        double *pp=pt_list+3*i;
+        const double *pp=pt_list+3*i;
         put_parallel(i,*pp,pp[1],pp[2]);
     }
     put_reconcile_overflow();
@@ -460,10 +460,10 @@ void container_triclinic_poly::put_parallel_internal(int i,int ijk,double x,doub
  * \param[in] nt_ the number of threads to use. It is reduced to the number of
  *                threads that the container was set up for, if it is larger.
  */
-void container_triclinic_poly::add_parallel(double *pt_list,int num,int nt_){
+void container_triclinic_poly::add_parallel(const double *pt_list,int num,int nt_){
 #pragma omp parallel for num_threads(insert_threads(nt_))
     for(int i=0;i<num;i++) {
-        double *pp=pt_list+4*i;
+        const double *pp=pt_list+4*i;
         put_parallel(i,*pp,pp[1],pp[2],pp[3]);
     }
     put_reconcile_overflow();

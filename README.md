@@ -164,9 +164,20 @@ website has more details.
           ...
       }
   ```
-  Loops over subsets of particles use a `subset_info_3d` object, and loops
-  over a `particle_order` use `con.begin(po)` and `con.end(po)`. The
-  container routines that took a loop class as an argument, such as the
+  Here, the iterator should match the type of the container, such as
+  `container_poly_3d::iterator`. A loop over a `particle_order` called `po`
+  uses an `iterator_order` that runs from `con.begin(po)` to `con.end(po)`. A
+  loop over a subset of particles uses a `subset_info_3d` object, which has the
+  `setup_sphere()` and `setup_box()` routines of the old `c_loop_subset` class:
+  ```
+  subset_info_3d si(con);
+  si.setup_sphere(x,y,z,r,true);
+  for(container_3d::iterator_subset it=con.begin(si);it<con.end(si);it++)
+      ...
+  ```
+  The `con.pos()` routine does not return a particle's radius, which can be
+  read from a `container_poly_3d` as `con.p[it->ijk][4*it->q+3]`. The container
+  routines that took a loop class as an argument, such as the
   versions of `draw_cells_gnuplot()` and `print_custom()` for a subset of
   particles, have been removed.
 - Voronoi cells should be created with a reference to the container, as in

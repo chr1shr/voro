@@ -266,7 +266,7 @@ class container_2d : public container_base_2d, public radius_mono {
         void put_parallel(int n,double x,double y);
         void put(particle_order &vo,int n,double x,double y);
         void put_reconcile_overflow();
-        void add_parallel(double *pt_list,int num,int nt_);
+        void add_parallel(const double *pt_list,int num,int nt_);
         void import(FILE *fp=stdin);
         void import(particle_order &vo,FILE *fp=stdin);
         /** Imports a list of particles from a file into the container.
@@ -343,21 +343,21 @@ class container_2d : public container_base_2d, public radius_mono {
          *               cell.
          * \param[in] ij the block that the particle is within.
          * \param[in] q the index of the particle within the block.
-         * \return True if the cell was computed. If the cell cannot be
-         * computed, if it is removed entirely by a wall or boundary condition,
-         * then the routine returns false. */
+         * \return True if the cell was computed, and false if it was removed
+         * entirely by a wall. If two particles have the same position, then
+         * each cell is computed as if the other particle were not there. */
         template<class v_cell_2d>
         inline bool compute_cell(v_cell_2d &c,int ij,int q) {
             return vc[checked_t_num()]->compute_cell(c,ij,q,ij%nx,ij/nx);
         }
         /** Computes the Voronoi cell for a particle currently being referenced
-         * by a loop class.
+         * by an iterator.
          * \param[out] c a Voronoi cell class in which to store the computed
          *               cell.
          * \param[in] cli the iterator class to use.
-         * \return True if the cell was computed. If the cell cannot be
-         * computed, if it is removed entirely by a wall or boundary condition,
-         * then the routine returns false. */
+         * \return True if the cell was computed, and false if it was removed
+         * entirely by a wall. If two particles have the same position, then
+         * each cell is computed as if the other particle were not there. */
         template<class v_cell_2d,class c_iter_2d>
         inline bool compute_cell(v_cell_2d &c,c_iter_2d &cli) {
             return compute_cell(c,cli->ijk,cli->q);
@@ -382,7 +382,7 @@ class container_poly_2d : public container_base_2d, public radius_poly_2d {
         void clear();
         void put(int n,double x,double y,double r);
         void put_parallel(int n,double x,double y,double r);
-        void add_parallel(double *pt_list,int num,int nt_);
+        void add_parallel(const double *pt_list,int num,int nt_);
         void put(particle_order &vo,int n,double x,double y,double r);
         void put_reconcile_overflow();
         void import(FILE *fp=stdin);
@@ -462,21 +462,25 @@ class container_poly_2d : public container_base_2d, public radius_poly_2d {
          *               cell.
          * \param[in] ij the block that the particle is within.
          * \param[in] q the index of the particle within the block.
-         * \return True if the cell was computed. If the cell cannot be
-         * computed, if it is removed entirely by a wall or boundary condition,
-         * then the routine returns false. */
+         * \return True if the cell was computed, and false if it was removed
+         * entirely. This can happen because of a wall, or because of
+         * neighboring particles with larger radii. If two particles have the
+         * same position and radius, then each cell is computed as if the
+         * other particle were not there. */
         template<class v_cell_2d>
         inline bool compute_cell(v_cell_2d &c,int ij,int q) {
             return vc[checked_t_num()]->compute_cell(c,ij,q,ij%nx,ij/nx);
         }
         /** Computes the Voronoi cell for a particle currently being referenced
-         * by a loop class.
+         * by an iterator.
          * \param[out] c a Voronoi cell class in which to store the computed
          *               cell.
-         * \param[in] vl the loop class to use.
-         * \return True if the cell was computed. If the cell cannot be
-         * computed, if it is removed entirely by a wall or boundary condition,
-         * then the routine returns false. */
+         * \param[in] cli the iterator to use.
+         * \return True if the cell was computed, and false if it was removed
+         * entirely. This can happen because of a wall, or because of
+         * neighboring particles with larger radii. If two particles have the
+         * same position and radius, then each cell is computed as if the
+         * other particle were not there. */
         template<class v_cell_2d,class c_iter_2d>
         inline bool compute_cell(v_cell_2d &c,c_iter_2d &cli) {
             return compute_cell(c,cli->ijk,cli->q);

@@ -42,8 +42,8 @@ int main() {
     // previously stored in the ordering class are looped over.
     FILE *f1=safe_fopen("loops1_m.pov","w");
     FILE *f2=safe_fopen("loops1_v.pov","w");
-    container_3d::iterator_order cio(po,con.nxyz);
-    for(cio=con.begin(po);cio<con.end(po);cio++) if(con.compute_cell(c,cio)) {
+    for(container_3d::iterator_order cio=con.begin(po);
+        cio<con.end(po);cio++) if(con.compute_cell(c,cio)) {
 
         // Get the position of the current particle under consideration
         con.pos(cio,x,y,z);
@@ -63,8 +63,7 @@ int main() {
     f2=safe_fopen("loops2_v.pov","w");
     subset_info_3d si(con);
     si.setup_box(-dis-trad,-dis+trad,-mirad,mirad,-trad,trad,false);
-    container_3d::iterator_subset cis(&si);
-    for(cis=con.begin(si);cis<con.end(si);cis++) {
+    for(container_3d::iterator_subset cis=con.begin(si);cis<con.end(si);cis++) {
 
         // Get the position of the current particle under consideration
         con.pos(cis,x,y,z);

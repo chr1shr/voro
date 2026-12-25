@@ -14,7 +14,10 @@ namespace voro {
 
 /** \brief A class representing a circular wall object.
  *
- * This class represents a circular wall object. */
+ * This class represents a circular wall object, where the inside of the
+ * circle is the allowed region. Each cell is cut by a single line that is
+ * tangent to the circle at the point closest to the particle. The total area of
+ * the cells is therefore slightly larger than the area of the circle. */
 struct wall_circle : public wall_2d {
     public:
         /** Constructs a circular wall object.

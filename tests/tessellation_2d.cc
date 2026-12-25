@@ -252,8 +252,9 @@ void test_add_parallel() {
     // overflow buffer is used, and that allow at most two threads
     container_2d con(ax,bx,ay,by,4,4,false,false,2,2);
     container_poly_2d pcon(ax,bx,ay,by,4,4,false,false,2,2);
-    con.add_parallel(&pts[0],n,16);
-    pcon.add_parallel(&ptsr[0],n,16);
+    const double *cpts=&pts[0],*cptsr=&ptsr[0];
+    con.add_parallel(cpts,n,16);
+    pcon.add_parallel(cptsr,n,16);
     check(con.total_particles()==n,"all particles are stored");
     check(pcon.total_particles()==n,"all particles are stored (poly)");
     int bad=0;

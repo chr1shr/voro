@@ -116,8 +116,7 @@ class container_triclinic_base : public unitcell,  public voro_base_3d {
          * \param[out] (x,y,z) the position of the particle.
          * \param[out] disp a block displacement used internally by the
          *                  compute_cell routine.
-         * \return False if the plane cuts applied by walls completely
-         * removed the cell, true otherwise. */
+         * \return True, since no walls are applied to the cell. */
         template<class v_cell>
         inline bool initialize_voronoicell(v_cell &c,int ijk,int q,int ci,int cj,int ck,int &i,int &j,int &k,double &x,double &y,double &z,int &disp) {
             c=unit_voro;
@@ -308,7 +307,7 @@ class container_triclinic : public container_triclinic_base, public radius_mono 
         void put_parallel(int i,double x,double y,double z,int &ai,int &aj,int &ak);
         void put(particle_order &vo,int n,double x,double y,double z);
         void put_reconcile_overflow();
-        void add_parallel(double *pt_list,int num,int nt_);
+        void add_parallel(const double *pt_list,int num,int nt_);
         void import(FILE *fp=stdin);
         void import(particle_order &vo,FILE *fp=stdin);
         /** Imports a list of particles from a file into the container.
@@ -384,9 +383,8 @@ class container_triclinic : public container_triclinic_base, public radius_mono 
          *               cell.
          * \param[in] ijk the block that the particle is within.
          * \param[in] q the index of the particle within the block.
-         * \return True if the cell was computed. If the cell cannot be
-         * computed because it was removed entirely for some reason, then the
-         * routine returns false. */
+         * \return True if the cell was computed, and false if it was removed
+         * entirely, because another particle has the same position. */
         template<class v_cell>
         inline bool compute_cell(v_cell &c,int ijk,int q) {
             int k=ijk/(nx*oy),ijkt=ijk-(nx*oy)*k,j=ijkt/nx,i=ijkt-j*nx;
@@ -394,13 +392,12 @@ class container_triclinic : public container_triclinic_base, public radius_mono 
             return vc[tn]->compute_cell(c,ijk,q,i,j,k);
         }
         /** Computes the Voronoi cell for a particle currently being referenced
-         * by a loop class.
+         * by an iterator.
          * \param[out] c a Voronoi cell class in which to store the computed
          *               cell.
          * \param[in] cli the iterator to use.
-         * \return True if the cell was computed. If the cell cannot be
-         * computed because it was removed entirely for some reason, then the
-         * routine returns false. */
+         * \return True if the cell was computed, and false if it was removed
+         * entirely, because another particle has the same position. */
         template<class v_cell,class c_iter_3d>
         inline bool compute_cell(v_cell &c,c_iter_3d &cli) {
             return compute_cell(c,cli->ijk,cli->q);
@@ -417,9 +414,8 @@ class container_triclinic : public container_triclinic_base, public radius_mono 
          * \param[out] c a Voronoi cell class in which to store the computed
          *               cell.
          * \param[in] (x,y,z) the location of the ghost particle.
-         * \return True if the cell was computed. If the cell cannot be
-         * computed, if it is removed entirely by a wall or boundary condition,
-         * then the routine returns false. */
+         * \return True if the cell was computed, and false if it was removed
+         * entirely, because another particle has the same position. */
         template<class v_cell>
         inline bool compute_ghost_cell(v_cell &c,double x,double y,double z) {
             int ijk;
@@ -459,7 +455,7 @@ class container_triclinic_poly : public container_triclinic_base, public radius_
         void put_parallel(int i,double x,double y,double z,double r,int &ai,int &aj,int &ak);
         void put(particle_order &vo,int n,double x,double y,double z,double r);
         void put_reconcile_overflow();
-        void add_parallel(double *pt_list,int num,int nt_);
+        void add_parallel(const double *pt_list,int num,int nt_);
         void import(FILE *fp=stdin);
         void import(particle_order &vo,FILE *fp=stdin);
         /** Imports a list of particles from a file into the container.
@@ -534,9 +530,10 @@ class container_triclinic_poly : public container_triclinic_base, public radius_
          *               cell.
          * \param[in] ijk the block that the particle is within.
          * \param[in] q the index of the particle within the block.
-         * \return True if the cell was computed. If the cell cannot be
-         * computed because it was removed entirely for some reason, then the
-         * routine returns false. */
+         * \return True if the cell was computed, and false if it was removed
+         * entirely. This can happen because of neighboring particles with
+         * larger radii, or because another particle has the same position and
+         * radius. */
         template<class v_cell>
         inline bool compute_cell(v_cell &c,int ijk,int q) {
             int k=ijk/(nx*oy),ijkt=ijk-(nx*oy)*k,j=ijkt/nx,i=ijkt-j*nx;
@@ -544,13 +541,14 @@ class container_triclinic_poly : public container_triclinic_base, public radius_
             return vc[tn]->compute_cell(c,ijk,q,i,j,k);
         }
         /** Computes the Voronoi cell for a particle currently being referenced
-         * by a loop class.
+         * by an iterator.
          * \param[out] c a Voronoi cell class in which to store the computed
          *               cell.
-         * \param[in] cli the loop class to use.
-         * \return True if the cell was computed. If the cell cannot be
-         * computed because it was removed entirely for some reason, then the
-         * routine returns false. */
+         * \param[in] cli the iterator to use.
+         * \return True if the cell was computed, and false if it was removed
+         * entirely. This can happen because of neighboring particles with
+         * larger radii, or because another particle has the same position and
+         * radius. */
         template<class v_cell,class c_iter_3d>
         inline bool compute_cell(v_cell &c,c_iter_3d &cli) {
             return compute_cell(c,cli->ijk,cli->q);
@@ -568,9 +566,10 @@ class container_triclinic_poly : public container_triclinic_base, public radius_
          *               cell.
          * \param[in] (x,y,z) the location of the ghost particle.
          * \param[in] r the radius of the ghost particle.
-         * \return True if the cell was computed. If the cell cannot be
-         * computed, if it is removed entirely by a wall or boundary condition,
-         * then the routine returns false. */
+         * \return True if the cell was computed, and false if it was removed
+         * entirely. This can happen because of neighboring particles with
+         * larger radii, or because another particle has the same position and
+         * radius. */
         template<class v_cell>
         inline bool compute_ghost_cell(v_cell &c,double x,double y,double z,double r) {
             int ijk;

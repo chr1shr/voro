@@ -42,8 +42,8 @@ Version 1.0 (...)
   which skipped an argument; fixed -G, -yp, and -yv with a filename, which
   wrote nothing; fixed a crash with -o; and made the utility check its
   numerical arguments. Replaced sprintf with safer alternatives throughout.
-* The container routines sum_cell_volumes() and compute_all_cells() use all
-  of the container's threads
+* The sum_cell_volumes() and compute_all_cells() routines of container_3d and
+  container_poly_3d use all of the container's threads
 * Removed the deprecated std::iterator base class from the iterators, which
   caused many warnings with C++17 and later
 * Fixed several memory errors found with AddressSanitizer: out-of-bounds reads
