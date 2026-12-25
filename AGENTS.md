@@ -183,10 +183,10 @@ int main() {
   this first.
 - `src/container_3d.hh` and `src/cell_3d.hh`: the interface. Many routines are
   documented in the matching `.cc` file instead.
-- `examples/`: `basic` to start with, `interface` for iterators, `walls`,
+- `examples/`: `basic` to start with, including `basic/parallel.cc` for a
+  multithreaded 3D computation, `interface` for iterators, `walls`,
   `custom` for radii and output formats, `2d`, and `degenerate`.
-- `tests/triclinic.cc` and `tests/robustness_3d.cc`: the triclinic containers,
-  and parallel insertion in 3D, which have no examples yet.
+- `tests/triclinic.cc`: the triclinic containers, which have no example yet.
 - `src/voro++ -h` and `src/voro++ -hc`: the command-line utility and its output
   format codes. For many tasks with particles in a text file, the utility is
   enough and no C++ is needed.

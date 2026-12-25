@@ -53,3 +53,11 @@ an OpenMP loop over the container's iterator divides the particles between
 the threads. It prints the average perimeter of the Voronoi cells. If the
 library and the example are compiled without OpenMP, the program still works,
 using a single thread.
+
+6. parallel.cc demonstrates a multithreaded computation in three dimensions,
+using all of the available threads. It creates a container_3d for a periodic
+unit cube, and adds 100,000 random particles from an array using the
+add_parallel() routine. The threads then compute the Voronoi cells, and store
+the volume and the neighbors of each one in arrays that are indexed by particle
+ID. This information is then used to print the total volume, which should be
+one, the average number of faces, and the smallest and largest cells.

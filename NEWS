@@ -75,7 +75,8 @@ Version 1.0 (...)
 * Fixed a buffer overflow in particle_order with an odd initial size
 * Fixed the Zeo++ network code, which still assumed four values per cell
   vertex
-* Fixed the find_voro_cell, loops, irregular, and l_shape examples
+* Fixed the find_voro_cell, loops, irregular, and l_shape examples, and added
+  an example of a multithreaded 3D computation
 * Removed the old development programs in examples/no_release
 * In 2D, vertices(), neighbors(), edge_lengths(), and normals() now all list
   their entries counter-clockwise around the cell, so that they line up with

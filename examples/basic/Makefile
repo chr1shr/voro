@@ -5,7 +5,7 @@
 include ../../config.mk
 
 # List of executables
-EXECUTABLES=single_cell platonic random_points import mthread
+EXECUTABLES=single_cell platonic random_points import mthread parallel
 
 # Makefile rules
 all: $(EXECUTABLES)
@@ -25,6 +25,8 @@ import: import.cc
 mthread: mthread.cc
 	$(CXX) $(CFLAGS) $(E_INC) $(E_LIB) -o mthread mthread.cc -lvoro++
 
+parallel: parallel.cc
+	$(CXX) $(CFLAGS) $(E_INC) $(E_LIB) -o parallel parallel.cc -lvoro++
 
 clean:
 	rm -f $(EXECUTABLES)

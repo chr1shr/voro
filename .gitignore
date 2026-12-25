@@ -56,6 +56,7 @@
 /examples/basic/random_points
 /examples/basic/import
 /examples/basic/mthread
+/examples/basic/parallel
 /examples/custom/cell_statistics
 /examples/custom/custom_output
 /examples/custom/radical
