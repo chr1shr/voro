@@ -404,7 +404,8 @@ class container_3d : public container_base_3d, public radius_mono {
  *
  * This class is an extension of the container_base_3d class that has routines
  * specifically for computing the radical Voronoi tessellation that depends on
- * the particle radii. */
+ * the particle radii.
+ * \see \ref radical_precision */
 class container_poly_3d : public container_base_3d, public radius_poly_3d {
     public:
         container_poly_3d(double ax_,double bx_,double ay_,double by_,double az_,double bz_,

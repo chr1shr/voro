@@ -224,6 +224,25 @@
  * container class contains routines that tell the voro_compute template
  * about the specific geometry of this container.
  *
+ * \subsection radical_precision Large radii in the radical tessellation
+ * The power distance to a particle of radius r at distance d is
+ * <tt>d*d-r*r</tt>. If r is much larger than d, rounding can remove the
+ * contribution of d. For example, in double precision, subtracting the
+ * square of 1e8 from either 0 or 0.25 gives the same result. In this regime
+ * find_voronoi_cell() can return the wrong particle. A similar loss of
+ * precision in compute_cell() can displace the cutting planes.
+ *
+ * If all radii are equal, use container_2d, container_3d, or
+ * container_triclinic. The common squared radius cancels when comparing
+ * power distances, so the regular tessellation gives the same cells.
+ *
+ * If the radii are large and nearly equal, let s be the smallest radius.
+ * Using <tt>sqrt((r-s)*(r+s))</tt> in place of each radius r adds the same
+ * constant <tt>s*s</tt> to every power distance. This preserves the cells
+ * in exact arithmetic and avoids subtracting two large, rounded squares.
+ * Keep the original radii separately if needed, since the container will
+ * report the modified radii.
+ *
  * \section voro_compute The voro_compute templates
  * The voro_compute_3d template encapsulates the routines for carrying out the
  * Voronoi cell computations. It contains data structures such as a mask and a

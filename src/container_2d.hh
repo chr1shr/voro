@@ -372,7 +372,8 @@ class container_2d : public container_base_2d, public radius_mono {
  *
  * This class is an extension of the container_base_2d class that has routines
  * specifically for computing the radical Voronoi tessellation that depends on
- * the particle radii. */
+ * the particle radii.
+ * \see \ref radical_precision */
 class container_poly_2d : public container_base_2d, public radius_poly_2d {
     public:
         container_poly_2d(double ax_,double bx_,double ay_,double by_,
